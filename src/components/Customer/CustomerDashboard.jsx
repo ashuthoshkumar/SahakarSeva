@@ -48,9 +48,12 @@ export const CustomerDashboard = ({ setActiveTab }) => {
   };
 
   // Only show bookings that belong to this customer
-  const myCustomerBookings = user?.phone
-    ? bookings.filter(b => b.customerPhone === user.phone || b.customerName === user.name)
-    : bookings;
+  const myCustomerBookings = user
+    ? bookings.filter((b) =>
+        (user.phone && b.customerPhone === user.phone) ||
+        (user.name && b.customerName === user.name)
+      )
+    : [];
 
   return (
     <div className="space-y-6 font-sans">
@@ -228,7 +231,7 @@ export const CustomerDashboard = ({ setActiveTab }) => {
                     >
                       {t('viewInvoice') || 'View Receipt'}
                     </button>
-                  ) : (
+                  ) : (booking.status?.includes('Approved') || booking.status?.includes('Completed') || booking.status === 'Awaiting Approval') ? (
                     <button
                       onClick={() => {
                         setSelectedBooking(booking);
@@ -238,6 +241,10 @@ export const CustomerDashboard = ({ setActiveTab }) => {
                     >
                       {t('payNow') || 'Release Payment'}
                     </button>
+                  ) : (
+                    <span className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-xl font-bold text-[11px]">
+                      {booking.status || 'In Progress'}
+                    </span>
                   )}
                 </div>
               </div>

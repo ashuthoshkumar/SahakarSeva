@@ -1,16 +1,30 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { getAuthHeaders } from '../../utils/cloudSync';
 import { Vote, Plus, CheckCircle2, XCircle, Clock, Users, TrendingUp, Shield, Banknote, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 
 const API = '/api';
 const RENDER_BACKEND_URL = 'https://sahakar-seva-api-h1zm.onrender.com/api';
+
+const fetchWithTimeout = async (url, options = {}, timeoutMs = 4000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 const safeFetch = async (endpoint, options = {}) => {
   const urls = [`${API}${endpoint}`, `http://localhost:5050/api${endpoint}`, `${RENDER_BACKEND_URL}${endpoint}`];
   let lastErr = null;
   for (const url of urls) {
     try {
-      const res = await fetch(url, { ...options, credentials: 'include', signal: AbortSignal.timeout(4000) });
+      const res = await fetchWithTimeout(url, {
+        ...options,
+        headers: getAuthHeaders(options.headers || {})
+      });
       const data = await res.json().catch(() => null);
       if (res.ok) return data || { success: true };
       if (data && (data.error || data.message)) {

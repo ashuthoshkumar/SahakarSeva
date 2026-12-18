@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   ShieldCheck, CheckCircle2, Lock, Smartphone, RefreshCw, 
   AlertCircle, ArrowRight, X, FileText, Fingerprint
@@ -8,6 +8,22 @@ export const DigiLockerKycModal = ({ isOpen, onClose, aadhaarNo, workerName, onV
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState('otp'); // 'otp' | 'verifying' | 'success'
   const [error, setError] = useState('');
+  const timersRef = useRef([]);
+
+  const clearPendingTimers = () => {
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      clearPendingTimers();
+      setOtp('');
+      setStep('otp');
+      setError('');
+    }
+    return () => clearPendingTimers();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -27,10 +43,11 @@ export const DigiLockerKycModal = ({ isOpen, onClose, aadhaarNo, workerName, onV
 
     setError('');
     setStep('verifying');
+    clearPendingTimers();
 
-    setTimeout(() => {
+    const t1 = setTimeout(() => {
       setStep('success');
-      setTimeout(() => {
+      const t2 = setTimeout(() => {
         onVerified({
           digiLockerId: `DL-AADHAAR-${Date.now().toString().slice(-6)}`,
           maskedAadhaar,
@@ -40,7 +57,9 @@ export const DigiLockerKycModal = ({ isOpen, onClose, aadhaarNo, workerName, onV
         });
         onClose();
       }, 1500);
+      timersRef.current.push(t2);
     }, 1200);
+    timersRef.current.push(t1);
   };
 
   const handleQuickDemoFill = (e) => {

@@ -290,7 +290,15 @@ export const translations = {
     "clearSearch": "Clear Search",
     "noWorkersInCategory": "No workers available in this category within selected radius",
     "availableWorkersCategory": "Available Workers",
-    "verifiedCraftsmenIn": "Showing verified craftsmen within"
+    "verifiedCraftsmenIn": "Showing verified craftsmen within",
+    "workers": "Workers",
+    "workerWelfareFund": "Coop Welfare & Pension Fund",
+    "coopPlatformFee": "Platform Operations Fee",
+    "locatingGps": "Locating...",
+    "liveLocationReady": "GPS Live",
+    "workerOnTheWay": "Worker On The Way",
+    "tabCompleted": "Job Completed",
+    "noBookingsDesc": "You haven't placed any service bookings yet."
   },
   "hi": {
     "appName": "सहकारसेवा",

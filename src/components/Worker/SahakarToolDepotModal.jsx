@@ -5,6 +5,7 @@ import {
   RotateCcw, Filter, Check, Calendar, ChevronRight, Download
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 
 export const PACS_DEPOT_LOCATIONS = [
   { id: 'depot_cp', name: 'Central Connaught Place PACS Tool Depot', distance: '0.8 km', address: 'B-Block Super Market, Outer Circle, CP' },
@@ -116,23 +117,25 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
   const fetchTools = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/tools');
+      const res = await fetch(buildApiUrl('/tools'));
       const data = await res.json();
       if (data.success && data.tools && data.tools.length > 0) {
         setTools(data.tools);
+        return data.tools;
       }
     } catch (err) {
       console.warn('Using offline tool inventory fallback:', err);
     } finally {
       setLoading(false);
     }
+    return tools;
   };
 
   // Fetch worker's active rentals from backend
-  const fetchMyRentals = async () => {
+  const fetchMyRentals = async (toolsList = tools) => {
     try {
-      const workerId = worker?.id || '';
-      const res = await fetch(`/api/tools/my-rentals?workerId=${encodeURIComponent(workerId)}`);
+      const workerId = worker?.workerId || worker?.id || '';
+      const res = await fetch(buildApiUrl(`/tools/my-rentals?workerId=${encodeURIComponent(workerId)}`), { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success && data.rentals) {
         // Map backend records to UI representation
@@ -140,7 +143,7 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
           rentalId: r.qrPassId || r.id,
           toolId: r.toolId,
           toolName: r.toolName,
-          toolImage: (tools.find(t => t.id === r.toolId)?.image) || 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=400',
+          toolImage: (toolsList.find(t => t.id === r.toolId)?.image) || 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&q=80&w=400',
           depotName: r.depotLocation,
           depotAddress: PACS_DEPOT_LOCATIONS.find(d => d.name === r.depotLocation)?.address || r.depotLocation,
           rentedAt: new Date(r.rentedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
@@ -160,8 +163,10 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
 
   useEffect(() => {
     if (isOpen) {
-      fetchTools();
-      fetchMyRentals();
+      (async () => {
+        const freshTools = await fetchTools();
+        await fetchMyRentals(freshTools);
+      })();
     }
   }, [isOpen]);
 
@@ -201,12 +206,12 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
     };
 
     try {
-      const res = await fetch('/api/tools/rent', {
+      const res = await fetch(buildApiUrl('/tools/rent'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           toolId: selectedTool.id,
-          workerId: worker?.id || 'wrk_default',
+          workerId: worker?.workerId || worker?.id || 'wrk_default',
           workerName: worker?.name || 'Worker',
           depotLocation: depot.name,
           days: selectedDays
@@ -231,8 +236,20 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
     }
   };
 
-  const handleReturnTool = (rentalId) => {
-    setRentedTools(rentedTools.filter(r => r.rentalId !== rentalId));
+  const handleReturnTool = async (rentalId) => {
+    try {
+      const res = await fetch(buildApiUrl(`/tools/rentals/${encodeURIComponent(rentalId)}/return`), {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      if (!res.ok) {
+        console.warn('Return API returned non-OK status:', res.status);
+      }
+    } catch (e) {
+      console.warn('Offline tool return recorded:', e);
+    }
+    setRentedTools((prev) => prev.filter((r) => r.rentalId !== rentalId));
+    fetchTools();
   };
 
   if (!isOpen) return null;
@@ -446,10 +463,15 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
 
                       <button
                         onClick={() => setSelectedTool(tool)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow transition-all flex items-center gap-1.5 cursor-pointer"
+                        disabled={(tool.availableCount ?? 0) <= 0}
+                        className={`px-4 py-2 font-bold text-xs rounded-xl shadow transition-all flex items-center gap-1.5 ${
+                          (tool.availableCount ?? 0) <= 0
+                            ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                            : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                        }`}
                       >
-                        <span>Rent from Depot</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <span>{(tool.availableCount ?? 0) <= 0 ? 'Out of Stock' : 'Rent from Depot'}</span>
+                        {(tool.availableCount ?? 0) > 0 && <ArrowRight className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </div>
@@ -540,7 +562,7 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
 
           {/* CHECKOUT MODAL DRAWER / OVERLAY */}
           {selectedTool && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
+            <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
               <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 border border-slate-200 space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
@@ -612,14 +634,15 @@ export const SahakarToolDepotModal = ({ isOpen, onClose, worker, onRentalConfirm
 
                 {/* Confirm Button */}
                 <button
-                  onClick={() => {
-                    handleCheckoutTool();
+                  disabled={submitting}
+                  onClick={async () => {
+                    await handleCheckoutTool();
                     setSelectedTool(null);
                   }}
-                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Generate QR Pickup Pass & Reserve</span>
+                  <span>{submitting ? 'Reserving Tool...' : 'Generate QR Pickup Pass & Reserve'}</span>
                 </button>
               </div>
             </div>

@@ -34,11 +34,9 @@ export const PaymentModal = () => {
     setIsProcessing(true);
     setTimeout(() => {
       setIsProcessing(false);
-      completePayment(selectedBooking.id);
-      
-      // Automatically open Rating Modal after payment
+      // completePayment opens InvoiceModal; store ratingBooking so rating can follow after invoice
       setRatingBooking(selectedBooking);
-      setRatingModalOpen(true);
+      completePayment(selectedBooking.id);
     }, 1500);
   };
 
@@ -124,13 +122,21 @@ export const PaymentModal = () => {
           <div className="space-y-1.5 text-slate-600 pt-1">
             <div className="flex justify-between">
               <span>{t('workerNetTakehome') || 'Worker Base Payout'} (100% Direct):</span>
-              <span className="font-semibold text-slate-800">₹{selectedBooking.baseWage}.00</span>
+              <span className="font-semibold text-slate-800">₹{selectedBooking.baseWage ?? 0}.00</span>
             </div>
             <div className="flex justify-between text-teal-700 font-medium">
               <span className="flex items-center gap-1">
                 <HeartHandshake className="w-3.5 h-3.5 text-teal-600" /> {t('workerWelfareFund') || 'Labor Coop Welfare Fund'} (5%):
               </span>
-              <span>+ ₹{selectedBooking.welfareContribution || Math.round(selectedBooking.baseWage * 0.05)}.00</span>
+              <span>+ ₹{selectedBooking.welfareContribution ?? Math.round((selectedBooking.baseWage ?? 0) * 0.05)}.00</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Ayushman Bharat Health Cover (2%):</span>
+              <span className="font-semibold text-slate-800">+ ₹{selectedBooking.healthInsurance ?? Math.round((selectedBooking.baseWage ?? 0) * 0.02)}.00</span>
+            </div>
+            <div className="flex justify-between">
+              <span>{t('coopPlatformFee') || 'Platform Operations Fee'} (3%):</span>
+              <span className="font-semibold text-slate-800">+ ₹{selectedBooking.platformFee ?? Math.round((selectedBooking.baseWage ?? 0) * 0.03)}.00</span>
             </div>
           </div>
         </div>
@@ -210,23 +216,44 @@ export const PaymentModal = () => {
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                className="p-3 rounded-xl bg-slate-100 hover:bg-teal-50 border border-slate-200 text-slate-800 font-extrabold text-xs flex flex-col items-center gap-1"
+                onClick={() => addNotification?.('Redirecting to Google Pay UPI escrow flow (simulated)...', 'info')}
+                className="p-3 rounded-xl bg-slate-100 hover:bg-teal-50 border border-slate-200 text-slate-800 font-extrabold text-xs flex flex-col items-center gap-1 cursor-pointer"
               >
                 <span>🔵 Google Pay</span>
               </button>
               <button
                 type="button"
-                className="p-3 rounded-xl bg-slate-100 hover:bg-teal-50 border border-slate-200 text-slate-800 font-extrabold text-xs flex flex-col items-center gap-1"
+                onClick={() => addNotification?.('Redirecting to PhonePe UPI escrow flow (simulated)...', 'info')}
+                className="p-3 rounded-xl bg-slate-100 hover:bg-teal-50 border border-slate-200 text-slate-800 font-extrabold text-xs flex flex-col items-center gap-1 cursor-pointer"
               >
                 <span>🟣 PhonePe</span>
               </button>
               <button
                 type="button"
-                className="p-3 rounded-xl bg-slate-100 hover:bg-teal-50 border border-slate-200 text-slate-800 font-extrabold text-xs flex flex-col items-center gap-1"
+                onClick={() => addNotification?.('Redirecting to Paytm UPI escrow flow (simulated)...', 'info')}
+                className="p-3 rounded-xl bg-slate-100 hover:bg-teal-50 border border-slate-200 text-slate-800 font-extrabold text-xs flex flex-col items-center gap-1 cursor-pointer"
               >
                 <span>🟦 Paytm UPI</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* NET BANKING DISPLAY */}
+        {paymentMethod === 'netbanking' && (
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
+            <p className="font-bold text-slate-800">Select Your Bank for Escrow Transfer</p>
+            <select
+              defaultValue="sbi"
+              className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            >
+              <option value="sbi">State Bank of India (SBI)</option>
+              <option value="hdfc">HDFC Bank</option>
+              <option value="icici">ICICI Bank</option>
+              <option value="pnb">Punjab National Bank (PNB)</option>
+              <option value="coop">District Cooperative Bank</option>
+            </select>
+            <p className="text-[11px] text-slate-500">Zero convenience fee on Cooperative & Public Sector bank transfers.</p>
           </div>
         )}
 

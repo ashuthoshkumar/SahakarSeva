@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 import {
   ShieldCheck, Heart, Award, ArrowUpRight, DollarSign,
   Download, CheckCircle2, X, AlertCircle, FileText, Sparkles,
@@ -18,7 +19,7 @@ export const WelfarePassbookModal = ({ isOpen, onClose }) => {
     try {
       setLoading(true);
       const workerId = user?.id || '';
-      const res = await fetch(`/api/welfare/passbook?workerId=${encodeURIComponent(workerId)}`);
+      const res = await fetch(buildApiUrl(`/welfare/passbook?workerId=${encodeURIComponent(workerId)}`), { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success && data.passbook) {
         setPassbookData(data.passbook);
@@ -55,9 +56,9 @@ export const WelfarePassbookModal = ({ isOpen, onClose }) => {
   const handleClaimEmergencyHealth = async () => {
     setClaimRequested(true);
     try {
-      await fetch('/api/welfare/claim', {
+      await fetch(buildApiUrl('/welfare/claim'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           workerId: user?.id || 'wrk_default',
           workerName: user?.name || 'Worker',
@@ -75,16 +76,28 @@ export const WelfarePassbookModal = ({ isOpen, onClose }) => {
 
   const handleDownloadStatement = () => {
     const entries = passbookData?.ledgerEntries || paidBookings;
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + "Date,Booking ID,Category,Base Wage,Welfare Contribution,Status\n"
-      + entries.map(b => `${b.createdAt || '2026-09-27'},${b.id},${b.category},₹${b.baseWage},₹${b.welfareContribution},Verified`).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `SahakarSeva_Passbook_${user?.id || 'worker'}.csv`);
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['Date', 'Booking ID', 'Category', 'Base Wage', 'Welfare Contribution', 'Status'],
+      ...entries.map((b) => [
+        b.paidAt || b.createdAt || '2026-09-27',
+        b.id || '',
+        b.category || '',
+        `₹${b.baseWage ?? 0}`,
+        `₹${b.welfareContribution ?? 0}`,
+        'Verified'
+      ])
+    ];
+    const csvContent = '\uFEFF' + rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `SahakarSeva_Passbook_${user?.id || 'worker'}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     addNotification('Welfare statement downloaded as CSV', 'success');
   };
 
@@ -231,28 +244,34 @@ export const WelfarePassbookModal = ({ isOpen, onClose }) => {
             </div>
 
             <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto pr-1">
-              {paidBookings.length === 0 ? (
-                <div className="py-4 text-center text-xs text-slate-400">
-                  Initial opening balance of ₹1,250 verified by PACS registrar. Completed job contributions will appear here automatically.
-                </div>
-              ) : (
-                paidBookings.map((b) => (
+              {(() => {
+                const ledgerEntries = (passbookData?.ledgerEntries && passbookData.ledgerEntries.length > 0)
+                  ? passbookData.ledgerEntries
+                  : paidBookings;
+                if (ledgerEntries.length === 0) {
+                  return (
+                    <div className="py-4 text-center text-xs text-slate-400">
+                      Initial opening balance of ₹1,250 verified by PACS registrar. Completed job contributions will appear here automatically.
+                    </div>
+                  );
+                }
+                return ledgerEntries.map((b) => (
                   <div key={b.id} className="py-3 flex items-center justify-between text-xs hover:bg-slate-50 px-2 rounded-xl transition-colors">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">Job #{b.id.slice(-6)}</span>
+                        <span className="font-bold text-slate-900">Job #{String(b.id || '').slice(-6)}</span>
                         <span className="text-[10px] text-slate-400 capitalize">({b.category})</span>
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">{b.paidAt || b.createdAt || 'Recent Payout'}</p>
                     </div>
 
                     <div className="text-right">
-                      <p className="font-black text-emerald-700">+₹{b.welfareContribution || 25}</p>
-                      <span className="text-[10px] text-slate-400 font-mono">From ₹{b.baseWage} wage</span>
+                      <p className="font-black text-emerald-700">+₹{b.welfareContribution ?? 25}</p>
+                      <span className="text-[10px] text-slate-400 font-mono">From ₹{b.baseWage ?? 0} wage</span>
                     </div>
                   </div>
-                ))
-              )}
+                ));
+              })()}
             </div>
           </div>
 

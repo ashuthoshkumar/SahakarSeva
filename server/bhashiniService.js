@@ -33,8 +33,9 @@ try {
 const BHASHINI_PIPELINE_URL = 'https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline';
 const DEFAULT_PIPELINE_ID = process.env.BHASHINI_PIPELINE_ID || '64392f96daac500b55c543d7';
 
-// In-memory cache for pipeline compute configs
+// In-memory cache for pipeline compute configs (with 1-hour TTL)
 const pipelineCache = new Map();
+const PIPELINE_CACHE_TTL_MS = 60 * 60 * 1000;
 
 /**
  * Check if active Bhashini credentials exist
@@ -70,7 +71,11 @@ async function getPipelineConfig({ tasks, sourceLang, targetLang }) {
 
   const cacheKey = `${tasks.join('_')}_${sourceLang || ''}_${targetLang || ''}`;
   if (pipelineCache.has(cacheKey)) {
-    return pipelineCache.get(cacheKey);
+    const cached = pipelineCache.get(cacheKey);
+    if (Date.now() - cached.cachedAt < PIPELINE_CACHE_TTL_MS) {
+      return cached.data;
+    }
+    pipelineCache.delete(cacheKey);
   }
 
   const pipelineTasks = [];
@@ -103,7 +108,7 @@ async function getPipelineConfig({ tasks, sourceLang, targetLang }) {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
+  const timer = setTimeout(() => controller.abort(), 6000);
 
   try {
     const res = await fetch(BHASHINI_PIPELINE_URL, {
@@ -127,7 +132,7 @@ async function getPipelineConfig({ tasks, sourceLang, targetLang }) {
     }
 
     const data = await res.json();
-    pipelineCache.set(cacheKey, data);
+    pipelineCache.set(cacheKey, { data, cachedAt: Date.now() });
     return data;
   } catch (err) {
     clearTimeout(timer);
@@ -173,7 +178,7 @@ export async function translateText({ text, sourceLang = 'en', targetLang = 'hi'
     const translationServiceId = pipelineData.pipelineResponseConfig?.find(c => c.taskType === 'translation')?.config?.[0]?.serviceId;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2500);
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
 
     const computeRes = await fetch(callbackUrl, {
       method: 'POST',
@@ -258,15 +263,17 @@ function getSmartCooperativeFallback(text, sourceLang, targetLang) {
   };
 
   if (sourceLang === 'en' && targetLang === 'hi') {
+    const trimmed = lower.trim();
+    if (dictEnHi[trimmed]) return dictEnHi[trimmed];
     for (const [key, val] of Object.entries(dictEnHi)) {
-      if (lower.includes(key)) return val;
+      const pattern = new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[.!?]*$`, 'i');
+      if (pattern.test(trimmed)) return val;
     }
   }
 
   if (sourceLang === 'hi' && targetLang === 'en') {
-    for (const [key, val] of Object.entries(dictHiEn)) {
-      if (lower.includes(key)) return val;
-    }
+    const trimmed = lower.trim();
+    if (dictHiEn[trimmed]) return dictHiEn[trimmed];
   }
 
   return null;
@@ -296,7 +303,7 @@ export async function speechToText({ audioContent, sourceLang = 'hi', audioForma
   const asrServiceId = pipelineData.pipelineResponseConfig?.find(c => c.taskType === 'asr')?.config?.[0]?.serviceId;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
+  const timer = setTimeout(() => controller.abort(), 6000);
 
   let computeRes;
   try {
@@ -366,7 +373,7 @@ export async function textToSpeech({ text, sourceLang = 'hi', gender = 'female' 
   const ttsServiceId = pipelineData.pipelineResponseConfig?.find(c => c.taskType === 'tts')?.config?.[0]?.serviceId;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
+  const timer = setTimeout(() => controller.abort(), 6000);
 
   let computeRes;
   try {

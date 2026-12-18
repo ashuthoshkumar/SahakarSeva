@@ -3,7 +3,7 @@
    Enables offline-first for workers on 2G/3G connections
    ═══════════════════════════════════════════════════════════════════════ */
 
-const CACHE_NAME = 'sahakar-seva-v2';
+const CACHE_NAME = 'sahakar-seva-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -40,20 +40,13 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET requests
   if (event.request.method !== 'GET') return;
 
-  // API requests: Network-first with cache fallback
+  // API requests: always go to network (avoid caching sensitive user/booking data)
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          // Clone and cache successful API responses
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
+    return;
+  }
+
+  // Only cache same-origin static assets
+  if (url.origin !== self.location.origin) {
     return;
   }
 

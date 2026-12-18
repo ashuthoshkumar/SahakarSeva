@@ -33,6 +33,7 @@ export const LandingPage = ({ setActiveTab }) => {
   const handleCategorySelect = (catId) => {
     setSelectedCategory(catId);
     if (setActiveTab) setActiveTab('home');
+    openAuthModal('login');
   };
 
   return (
@@ -63,6 +64,7 @@ export const LandingPage = ({ setActiveTab }) => {
                 onClick={() => {
                   setSelectedCategory('all');
                   if (setActiveTab) setActiveTab('home');
+                  openAuthModal('login');
                 }}
                 className="py-3.5 px-6 bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-sm rounded-2xl shadow-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
               >
@@ -121,6 +123,7 @@ export const LandingPage = ({ setActiveTab }) => {
                   onClick={() => {
                     setSelectedCategory('all');
                     if (setActiveTab) setActiveTab('home');
+                    openAuthModal('login');
                   }}
                   className="w-full py-2.5 bg-slate-900 hover:bg-slate-700 text-teal-300 text-xs font-bold rounded-xl border border-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >

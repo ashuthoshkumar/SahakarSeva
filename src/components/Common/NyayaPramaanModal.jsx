@@ -4,11 +4,21 @@ import { Link2, Shield, CheckCircle2, Hash, Clock, ChevronDown, ChevronUp, Copy,
 const API = '/api';
 const RENDER_BACKEND_URL = 'https://sahakar-seva-api-h1zm.onrender.com/api';
 
+const fetchWithTimeout = async (url, options = {}, timeoutMs = 4000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const safeFetch = async (endpoint) => {
   const urls = [`${API}${endpoint}`, `${RENDER_BACKEND_URL}${endpoint}`, `http://localhost:5050/api${endpoint}`];
   for (const url of urls) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      const res = await fetchWithTimeout(url);
       if (res.ok) return await res.json();
     } catch (e) {}
   }
@@ -52,7 +62,7 @@ export const NyayaPramaanModal = ({ isOpen, onClose }) => {
   const handleVerify = async () => {
     if (!searchId.trim()) return;
     setVerifyResult(null);
-    const data = await safeFetch(`/nyaya/verify/${searchId.trim()}`);
+    const data = await safeFetch(`/nyaya/verify/${encodeURIComponent(searchId.trim())}`);
     setVerifyResult(data);
   };
 

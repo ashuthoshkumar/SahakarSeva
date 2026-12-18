@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 import {
   Wrench, CheckCircle2, X, Plus, Trash2, QrCode,
   ShieldCheck, ArrowRight, Store, Sparkles, CreditCard,
@@ -35,7 +36,7 @@ export const MaterialCreditModal = ({ isOpen, onClose }) => {
     try {
       setLoading(true);
       const workerId = user?.id || '';
-      const res = await fetch(`/api/vouchers?workerId=${encodeURIComponent(workerId)}`);
+      const res = await fetch(buildApiUrl(`/vouchers?workerId=${encodeURIComponent(workerId)}`), { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success && data.vouchers) {
         setMyVouchers(data.vouchers);
@@ -58,11 +59,12 @@ export const MaterialCreditModal = ({ isOpen, onClose }) => {
   const totalCost = selectedItems.reduce((sum, item) => sum + item.price, 0);
 
   const handleAddCustomItem = () => {
-    if (!customItemName.trim() || !customItemPrice || isNaN(customItemPrice)) return;
+    const parsedPrice = Number(customItemPrice);
+    if (!customItemName.trim() || !customItemPrice || isNaN(parsedPrice) || parsedPrice <= 0) return;
     const newItem = {
       id: 'custom_' + Date.now(),
       name: customItemName.trim(),
-      price: Number(customItemPrice),
+      price: parsedPrice,
       unit: 'custom'
     };
     setSelectedItems([...selectedItems, newItem]);
@@ -89,9 +91,9 @@ export const MaterialCreditModal = ({ isOpen, onClose }) => {
     };
 
     try {
-      const res = await fetch('/api/vouchers/issue', {
+      const res = await fetch(buildApiUrl('/vouchers/issue'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           workerId: user?.id || 'wrk_default',
           workerName: user?.name || 'Worker',
@@ -119,7 +121,7 @@ export const MaterialCreditModal = ({ isOpen, onClose }) => {
   };
 
   const handleCopyVoucher = (code) => {
-    const textToCopy = code || generatedVoucher?.voucherId;
+    const textToCopy = typeof code === 'string' && code ? code : generatedVoucher?.voucherId;
     if (!textToCopy) return;
     navigator.clipboard?.writeText(textToCopy);
     setCopiedCode(true);
@@ -432,7 +434,7 @@ export const MaterialCreditModal = ({ isOpen, onClose }) => {
                     {generatedVoucher.voucherId}
                   </span>
                   <button
-                    onClick={handleCopyVoucher}
+                    onClick={() => handleCopyVoucher()}
                     className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors"
                     title="Copy Voucher Code"
                   >

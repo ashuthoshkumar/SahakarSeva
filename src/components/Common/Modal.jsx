@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
+// Track stacked open modals so closing one doesn't unlock scroll while another is open
+let openModalCount = 0;
+
 export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl' }) => {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -10,13 +13,18 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-2xl'
       if (e.key === 'Escape') onCloseRef.current();
     };
     if (isOpen) {
+      openModalCount += 1;
       document.body.style.overflow = 'hidden';
       window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        openModalCount = Math.max(0, openModalCount - 1);
+        if (openModalCount === 0) {
+          document.body.style.overflow = 'unset';
+        }
+        window.removeEventListener('keydown', handleKeyDown);
+      };
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
-    };
+    return undefined;
   }, [isOpen]);
 
   if (!isOpen) return null;

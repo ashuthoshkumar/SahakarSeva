@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { SahakariSabhaModal } from '../Common/SahakariSabhaModal';
 import { NyayaPramaanModal } from '../Common/NyayaPramaanModal';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 
 export const SocietyDashboard = () => {
   const { workers, societies, approveWorkerKYC, updateSocietyWageFloor, addNotification } = useApp();
@@ -39,7 +40,14 @@ export const SocietyDashboard = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const handleResolveSos = () => {
+  const handleResolveSos = async () => {
+    try {
+      await fetch(buildApiUrl('/emergency/standdown'), {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ alertId: activeSos?.alertId || activeSos?.id })
+      });
+    } catch (e) {}
     localStorage.removeItem('sahakar_active_sos');
     setActiveSos(null);
     addNotification('SOS Distress Alert marked as RESOLVED by Society Vigilance Officer.', 'success');
@@ -60,7 +68,7 @@ export const SocietyDashboard = () => {
       setLoadingPending(true);
       try {
         const societyId = user?.societyId || (mySociety ? mySociety.id : '');
-        let res = await fetch(`/api/society/pending-workers?societyId=${societyId}`);
+        let res = await fetch(buildApiUrl(`/society/pending-workers?societyId=${encodeURIComponent(societyId)}`), { headers: getAuthHeaders() });
         if (!res.ok) {
           res = await fetch(`http://localhost:5050/api/society/pending-workers?societyId=${societyId}`);
         }
@@ -265,14 +273,20 @@ export const SocietyDashboard = () => {
 
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
-                    onClick={() => addNotification('Applicant documentation rejected.', 'info')}
+                    onClick={() => {
+                      setPendingWorkers((prev) => prev.filter((w) => w.id !== applicant.id));
+                      addNotification('Applicant documentation rejected.', 'info');
+                    }}
                     className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-1"
                   >
                     <XCircle className="w-4 h-4 text-slate-500" /> {t('reject')}
                   </button>
 
                   <button
-                    onClick={() => approveWorkerKYC(applicant.id)}
+                    onClick={async () => {
+                      await approveWorkerKYC(applicant.id);
+                      setPendingWorkers((prev) => prev.filter((w) => w.id !== applicant.id));
+                    }}
                     className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow transition-colors flex items-center gap-1"
                   >
                     <CheckCircle2 className="w-4 h-4" /> {t('approveAndCertify')}

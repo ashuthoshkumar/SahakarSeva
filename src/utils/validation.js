@@ -143,7 +143,9 @@ export const validatePassword = (password) => {
  * @returns {{ isValid: boolean, normalizedEmail: string, error?: string }}
  */
 export const validateEmail = (email) => {
-  if (!email) return { isValid: true, normalizedEmail: '' }; // Optional in registration
+  if (!email || typeof email !== 'string' || !email.trim()) {
+    return { isValid: true, normalizedEmail: '' }; // Optional in registration
+  }
   const clean = email.trim().toLowerCase();
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
   if (!emailRegex.test(clean)) {
@@ -165,8 +167,8 @@ export const validateFullName = (name) => {
   if (clean.length < 3) {
     return { isValid: false, normalizedName: clean, error: 'Full Name must be at least 3 characters long.' };
   }
-  if (!/^[a-zA-Z\s.'-]+$/.test(clean)) {
-    return { isValid: false, normalizedName: clean, error: 'Full Name can only contain alphabets and spaces.' };
+  if (!/^[\p{L}\p{M}\s.'-]+$/u.test(clean)) {
+    return { isValid: false, normalizedName: clean, error: 'Full Name can only contain letters and spaces.' };
   }
   return { isValid: true, normalizedName: clean };
 };

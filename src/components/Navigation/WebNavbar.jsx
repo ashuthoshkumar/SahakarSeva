@@ -135,7 +135,10 @@ export const WebNavbar = ({ activeTab, setActiveTab }) => {
                 </button>
 
                 <button
-                  onClick={logout}
+                  onClick={() => {
+                    logout();
+                    setActiveTab('home');
+                  }}
                   className="p-2 rounded-xl bg-slate-800/80 hover:bg-red-500/20 hover:text-red-400 text-slate-400 transition-colors border border-slate-700"
                   title="Logout"
                 >

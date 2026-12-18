@@ -5,6 +5,17 @@ import { Globe, Check, Sparkles } from 'lucide-react';
 export const LanguageSelectModal = () => {
   const { lang, setLang, isLanguageModalOpen, closeLanguageModal } = useLanguage();
 
+  // Close on Escape key (must be called unconditionally before any early return)
+  React.useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') closeLanguageModal();
+    };
+    if (isLanguageModalOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLanguageModalOpen, closeLanguageModal]);
+
   if (!isLanguageModalOpen) return null;
 
   const languages = [
@@ -18,19 +29,8 @@ export const LanguageSelectModal = () => {
     { code: 'gu', label: 'Gujarati', native: 'ગુજરાતી', region: 'ગુજરાત', flag: '🇮🇳' },
   ];
 
-  // Close on Escape key
-  React.useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') closeLanguageModal();
-    };
-    if (isLanguageModalOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLanguageModalOpen, closeLanguageModal]);
-
   return (
-    <div 
+    <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn cursor-pointer"
       onClick={closeLanguageModal}
     >
@@ -78,11 +78,10 @@ export const LanguageSelectModal = () => {
                 <button
                   key={item.code}
                   onClick={() => setLang(item.code)}
-                  className={`p-3.5 rounded-2xl border text-left flex items-center justify-between transition-all duration-150 active:scale-98 ${
-                    isSelected
-                      ? 'border-teal-500 bg-teal-50/90 text-teal-950 ring-2 ring-teal-500/30 shadow-md font-bold'
-                      : 'border-slate-200/90 bg-white hover:border-teal-300 hover:bg-slate-50 text-slate-800'
-                  }`}
+                  className={`p-3.5 rounded-2xl border text-left flex items-center justify-between transition-all duration-150 active:scale-98 ${isSelected
+                    ? 'border-teal-500 bg-teal-50/90 text-teal-950 ring-2 ring-teal-500/30 shadow-md font-bold'
+                    : 'border-slate-200/90 bg-white hover:border-teal-300 hover:bg-slate-50 text-slate-800'
+                    }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="text-xl shrink-0">{item.flag}</span>

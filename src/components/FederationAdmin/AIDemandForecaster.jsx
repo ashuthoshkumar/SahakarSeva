@@ -3,6 +3,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import { BrainCircuit, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { buildApiUrl } from '../../utils/cloudSync';
 
 export const AIDemandForecaster = () => {
   const [selectedLocality, setSelectedLocality] = useState('ConnaughtPlace');
@@ -15,7 +16,7 @@ export const AIDemandForecaster = () => {
   const fetchAIForecast = async () => {
     setLoading(true);
     try {
-      let res = await fetch(`/api/ai/forecast?locality=${selectedLocality}`);
+      let res = await fetch(buildApiUrl(`/ai/forecast?locality=${encodeURIComponent(selectedLocality)}`));
       if (!res.ok) {
         res = await fetch(`http://localhost:5050/api/ai/forecast?locality=${selectedLocality}`);
       }

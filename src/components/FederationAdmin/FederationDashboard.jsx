@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AIDemandForecaster } from './AIDemandForecaster';
 import { useApp } from '../../context/AppContext';
 import { Landmark, Users, TrendingUp, ShieldCheck, MapPin, Activity, Award } from 'lucide-react';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 
 export const FederationDashboard = () => {
   const { workers, bookings, societies } = useApp();
@@ -36,7 +37,7 @@ export const FederationDashboard = () => {
     const fetchStats = async () => {
       setLoading(true);
       try {
-        let res = await fetch('/api/federation/stats');
+        let res = await fetch(buildApiUrl('/federation/stats'), { headers: getAuthHeaders() });
         if (!res.ok) res = await fetch('http://localhost:5050/api/federation/stats');
         const data = await res.json();
         if (data.success) {

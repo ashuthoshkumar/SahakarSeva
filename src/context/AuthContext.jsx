@@ -81,20 +81,26 @@ if (typeof window !== 'undefined') {
   } catch (e) {}
 }
 
-// Read account registry from localStorage, initializing with defaults if missing
+// Read account registry from localStorage (never persists plaintext passwords)
+const stripSensitiveAccountFields = (acc) => {
+  if (!acc || typeof acc !== 'object') return acc;
+  const { password: _pw, passwordHash: _pwh, ...safe } = acc;
+  return safe;
+};
+
 const getAccountRegistry = () => {
   try {
     const raw = localStorage.getItem(ACCOUNT_STORE_KEY);
     if (!raw) {
-      localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify(DEFAULT_ACCOUNTS));
+      localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify(DEFAULT_ACCOUNTS.map(stripSensitiveAccountFields)));
       return DEFAULT_ACCOUNTS;
     }
     const parsed = JSON.parse(raw);
-    let updated = [...parsed];
+    let updated = Array.isArray(parsed) ? parsed.map(stripSensitiveAccountFields) : [];
     let changed = false;
     for (const defAcc of DEFAULT_ACCOUNTS) {
       if (!updated.some(a => a.email === defAcc.email || a.phone === defAcc.phone)) {
-        updated.push(defAcc);
+        updated.push(stripSensitiveAccountFields(defAcc));
         changed = true;
       }
     }
@@ -103,19 +109,21 @@ const getAccountRegistry = () => {
     }
     return updated;
   } catch (e) {
-    localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify(DEFAULT_ACCOUNTS));
-    return DEFAULT_ACCOUNTS;
+    const safeDefaults = DEFAULT_ACCOUNTS.map(stripSensitiveAccountFields);
+    localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify(safeDefaults));
+    return safeDefaults;
   }
 };
 
-// Save updated account list to localStorage
+// Save updated account list to localStorage without plaintext passwords
 const saveAccountToRegistry = (account) => {
-  const accounts = getAccountRegistry();
-  const existingIdx = accounts.findIndex(a => a.phone === account.phone || (account.email && a.email === account.email));
+  const safeAccount = stripSensitiveAccountFields(account);
+  const accounts = getAccountRegistry().map(stripSensitiveAccountFields);
+  const existingIdx = accounts.findIndex(a => a.phone === safeAccount.phone || (safeAccount.email && a.email === safeAccount.email));
   if (existingIdx >= 0) {
-    accounts[existingIdx] = { ...accounts[existingIdx], ...account };
+    accounts[existingIdx] = { ...accounts[existingIdx], ...safeAccount };
   } else {
-    accounts.push(account);
+    accounts.push(safeAccount);
   }
   localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify(accounts));
 };
@@ -253,12 +261,15 @@ export const AuthProvider = ({ children }) => {
       console.warn('Network login unavailable, validating against account registry');
     }
 
-    // Standalone Offline Registry Login — Check local registry only (cloud sync is fire-and-forget)
+    // Standalone Offline Registry Login — exact email or exact 10-digit phone match
     let accounts = getAccountRegistry();
-    let matchedAccount = accounts.find(a =>
-      (a.email && a.email.toLowerCase() === cleanInput) ||
-      (a.phone && a.phone.replace(/\s+/g, '').includes(cleanInput.replace(/\s+/g, '')))
-    );
+    const inputDigits = cleanInput.replace(/\D/g, '').slice(-10);
+    let matchedAccount = accounts.find(a => {
+      const emailMatch = a.email && a.email.toLowerCase() === cleanInput;
+      const acctDigits = (a.phone || '').replace(/\D/g, '').slice(-10);
+      const phoneMatch = inputDigits.length === 10 && acctDigits.length === 10 && acctDigits === inputDigits;
+      return emailMatch || phoneMatch;
+    });
 
     if (!matchedAccount) {
       return {
@@ -422,7 +433,22 @@ export const AuthProvider = ({ children }) => {
   };
 
   // ─── Worker Registration & Aadhaar KYC ───
-  const registerWorker = async ({ name, phone, email, password, aadhaarNo, societyId, category, hourlyRate, lat, lng }) => {
+  const registerWorker = async ({
+    name,
+    phone,
+    email,
+    password,
+    aadhaarNo,
+    societyId,
+    category,
+    hourlyRate,
+    lat,
+    lng,
+    kycStatus,
+    policeVerification,
+    ayushmanCard,
+    pfAccountNumber
+  }) => {
     // 1. Strict Name Validation
     const nameVal = validateFullName(name);
     if (!nameVal.isValid) {
@@ -482,7 +508,11 @@ export const AuthProvider = ({ children }) => {
           category,
           hourlyRate: cleanRate,
           lat,
-          lng
+          lng,
+          kycStatus,
+          policeVerification,
+          ayushmanCard,
+          pfAccountNumber
         })
       });
       if (data && data.success) {

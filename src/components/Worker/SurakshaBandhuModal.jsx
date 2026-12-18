@@ -5,6 +5,7 @@ import {
   Share2, ShieldCheck, HeartHandshake, Eye, AlertOctagon, HelpCircle
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 
 export const EMERGENCY_TYPES = [
   {
@@ -189,11 +190,11 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
     let activePeers = responderPeers;
 
     try {
-      const res = await fetch('/api/emergency/sos', {
+      const res = await fetch(buildApiUrl('/emergency/sos'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          workerId: worker?.id || 'wrk_default',
+          workerId: worker?.workerId || worker?.id || 'wrk_default',
           workerName: worker?.name || 'Worker',
           workerPhone: worker?.phone || '+91 97013 92418',
           incidentType: selectedIncident,
@@ -219,7 +220,7 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
     const sosPayload = {
       active: true,
       alertId: newAlertId,
-      workerId: worker?.id || 'wrk_current',
+      workerId: worker?.workerId || worker?.id || 'wrk_current',
       workerName: worker?.name || 'Worker',
       workerPhone: worker?.phone || '+91 97013 92418',
       societyId: worker?.societyId || 'soc_delhi_1',
@@ -251,9 +252,9 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
     }
 
     if (activeAlertId) {
-      fetch('/api/emergency/standdown', {
+      fetch(buildApiUrl('/emergency/standdown'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ alertId: activeAlertId })
       }).catch(() => {});
     }

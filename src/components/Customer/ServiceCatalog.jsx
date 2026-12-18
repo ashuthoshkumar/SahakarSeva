@@ -80,7 +80,9 @@ export const ServiceCatalog = () => {
     ? workers
     : workers.filter((w) => {
         const dist = (w.distanceKm !== undefined && !isNaN(w.distanceKm)) ? w.distanceKm : 0;
-        return w.category === selectedCategory && dist <= radiusKm;
+        const matchesCat = (w.category || '').toLowerCase().trim() === selectedCategory.toLowerCase().trim();
+        const matchesRad = radiusKm >= 1000 || dist <= radiusKm;
+        return matchesCat && matchesRad;
       });
 
   return (

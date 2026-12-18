@@ -41,6 +41,17 @@ async function wipeDatabase() {
   const resWorkers = await dbRun('DELETE FROM workers');
   console.log(`Deleted all workers. Changes: ${resWorkers.changes}`);
 
+  // 3b. Clean up auxiliary tables if present
+  const extraTables = ['tool_rentals', 'emergency_alerts', 'material_vouchers', 'ncct_enrollments', 'welfare_claims', 'sabha_votes', 'sabha_proposals'];
+  for (const tbl of extraTables) {
+    try {
+      const resExtra = await dbRun(`DELETE FROM ${tbl}`);
+      console.log(`Cleared ${tbl}. Changes: ${resExtra.changes}`);
+    } catch {
+      // Table may not exist yet on an uninitialized DB
+    }
+  }
+
   // 4. Vacuum database to reclaim space and clean up journal
   await dbRun('VACUUM');
   console.log('Database vacuumed successfully.');

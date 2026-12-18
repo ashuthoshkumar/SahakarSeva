@@ -41,17 +41,22 @@ export const InvoiceModal = () => {
     }
   };
 
-  const formattedDate = new Date().toLocaleDateString('en-IN', {
+  const invoiceDateSource = selectedBooking.paidAt || selectedBooking.createdAt;
+  const parsedInvoiceDate = invoiceDateSource ? new Date(invoiceDateSource) : null;
+  const formattedDate = (parsedInvoiceDate && !isNaN(parsedInvoiceDate.getTime())
+    ? parsedInvoiceDate
+    : new Date()
+  ).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric'
   });
 
-  const baseWage = selectedBooking.baseWage || 700;
-  const welfareContrib = selectedBooking.welfareContribution || Math.round(baseWage * 0.05);
-  const healthContrib = selectedBooking.healthInsurance || Math.round(baseWage * 0.02);
-  const platformFee = selectedBooking.platformFee || Math.round(baseWage * 0.03);
-  const totalAmount = selectedBooking.totalAmount || (baseWage + welfareContrib + healthContrib + platformFee);
+  const baseWage = selectedBooking.baseWage ?? 700;
+  const welfareContrib = selectedBooking.welfareContribution ?? Math.round(baseWage * 0.05);
+  const healthContrib = selectedBooking.healthInsurance ?? Math.round(baseWage * 0.02);
+  const platformFee = selectedBooking.platformFee ?? Math.round(baseWage * 0.03);
+  const totalAmount = selectedBooking.totalAmount ?? (baseWage + welfareContrib + healthContrib + platformFee);
 
   return (
     <Modal

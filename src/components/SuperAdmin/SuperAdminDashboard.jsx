@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Crown, Building, Globe2, ShieldCheck, CheckCircle2, TrendingUp, Sparkles, Scale } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 
 export const SuperAdminDashboard = () => {
   const { addNotification, platformStats, workers, bookings, societies } = useApp();
@@ -35,7 +36,7 @@ export const SuperAdminDashboard = () => {
     const fetchMetrics = async () => {
       setLoadingMetrics(true);
       try {
-        let res = await fetch('/api/admin/state-metrics');
+        let res = await fetch(buildApiUrl('/admin/state-metrics'), { headers: getAuthHeaders() });
         if (!res.ok) res = await fetch('http://localhost:5050/api/admin/state-metrics');
         const data = await res.json();
         if (data.success) {

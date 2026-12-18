@@ -40,6 +40,7 @@ android/app/src/main/assets/public
 android/capacitor-cordova-android-plugins/build
 android/local.properties
 .gradle
+*.db
 *.db-shm
 *.db-wal
 scratch/

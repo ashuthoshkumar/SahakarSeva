@@ -34,8 +34,8 @@ export const CERTIFIED_CATEGORY_EXPERTS = {
     distanceKm: 1.2
   },
   plumber: {
-    id: 'wrk_1790319807439',
-    name: 'pravalika',
+    id: 'wrk_seed_plumb',
+    name: 'Ananya Verma',
     photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=250',
     category: 'plumber',
     societyId: 'soc_delhi_1',
@@ -52,7 +52,7 @@ export const CERTIFIED_CATEGORY_EXPERTS = {
     pfAccountNumber: 'DL/CPM/07463',
     onDuty: true,
     skills: ['High Pressure Leak Fix', 'Basin Installation', 'Concealed Pipeline Repair'],
-    phone: '+91 70322 72683',
+    phone: '+91 98111 22334',
     distanceKm: 0.9
   },
   technician: {
@@ -144,8 +144,8 @@ export const CERTIFIED_CATEGORY_EXPERTS = {
     distanceKm: 2.1
   },
   domestic_helper: {
-    id: 'wrk_1790324215269',
-    name: 'ash',
+    id: 'wrk_seed_help',
+    name: 'Meena Kumari',
     photo: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&q=80&w=250',
     category: 'domestic_helper',
     societyId: 'soc_delhi_1',
@@ -563,7 +563,7 @@ export const AiSahayakModal = ({ isOpen, onClose }) => {
                       <span className="line-through text-slate-500">₹{diagnosticResult.pricing.corporateTotal}</span>
                     </div>
                     <div className="text-[10px] text-slate-500 space-y-0.5 border-t border-slate-200 pt-1">
-                      <p>✗ Worker Base: ~₹380</p>
+                      <p>✗ Worker Base: ~₹{Math.max(0, (diagnosticResult.pricing.corporateTotal || 0) - (diagnosticResult.pricing.corporateCommission || 0) - (diagnosticResult.pricing.corporatePlatformFee || 0))}</p>
                       <p>✗ 28% Commission: ₹{diagnosticResult.pricing.corporateCommission}</p>
                       <p>✗ Convenience Fee: ₹{diagnosticResult.pricing.corporatePlatformFee}</p>
                       <p className="text-rose-600 font-bold">✗ 0% Health/PF Fund</p>

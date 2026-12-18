@@ -1,6 +1,7 @@
 import sqlite3 from 'sqlite3';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import bcrypt from 'bcryptjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,9 +13,12 @@ const db = new sqlite3.Database(dbPath, (err) => {
     console.error('Error connecting to SQLite database:', err.message);
   } else {
     console.log('Connected to persistent SQLite database at:', dbPath);
-    db.run('PRAGMA journal_mode = WAL;');
-    db.run('PRAGMA busy_timeout = 5000;');
-    db.run('PRAGMA synchronous = NORMAL;');
+    db.serialize(() => {
+      db.run('PRAGMA foreign_keys = ON;');
+      db.run('PRAGMA journal_mode = WAL;');
+      db.run('PRAGMA busy_timeout = 5000;');
+      db.run('PRAGMA synchronous = NORMAL;');
+    });
   }
 });
 
@@ -152,6 +156,18 @@ export const initDB = async () => {
   try {
     await dbRun('ALTER TABLE bookings ADD COLUMN completionPhoto TEXT');
   } catch (e) {}
+  try {
+    await dbRun('ALTER TABLE bookings ADD COLUMN workerPhoto TEXT');
+  } catch (e) {}
+  try {
+    await dbRun('ALTER TABLE bookings ADD COLUMN societyName TEXT');
+  } catch (e) {}
+  try {
+    await dbRun('ALTER TABLE bookings ADD COLUMN hours REAL DEFAULT 2');
+  } catch (e) {}
+  try {
+    await dbRun('ALTER TABLE bookings ADD COLUMN workApproved INTEGER DEFAULT 0');
+  } catch (e) {}
 
   // Seed Demo Users (Customer, Worker, Society Admin, Federation Admin, Super Admin)
   const demoUsers = [
@@ -163,12 +179,19 @@ export const initDB = async () => {
   ];
 
   for (const u of demoUsers) {
-    const exists = await dbGet('SELECT id FROM users WHERE email = ?', [u[3]]);
+    const exists = await dbGet('SELECT id, password FROM users WHERE email = ?', [u[3]]);
     if (!exists) {
+      const hashedPass = bcrypt.hashSync(u[4], 10);
+      const row = [...u];
+      row[4] = hashedPass;
       await dbRun(`
         INSERT INTO users (id, name, phone, email, password, role, aadhaarNo, societyId, kycVerified, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, u);
+      `, row);
+    } else if (exists.password && !exists.password.startsWith('$2')) {
+      // Upgrade legacy plaintext seeded passwords to bcrypt hashes
+      const hashedPass = bcrypt.hashSync(exists.password, 10);
+      await dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPass, exists.id]);
     }
   }
 

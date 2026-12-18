@@ -21,17 +21,39 @@ const distPath = path.join(__dirname, '..', 'dist');
 const app = express();
 const PORT = process.env.PORT || 5050;
 
+const escapeHtml = (str) =>
+  String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+
+const SESSION_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+if (!process.env.JWT_SECRET) {
+  console.warn('[Security] JWT_SECRET not set; using ephemeral CSPRNG secret for this session.');
+}
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const safeJsonParse = (raw, fallback = []) => {
+  try {
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 app.use(cors());
-app.use(express.json({ limit: '25mb' }));
-app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve static assets from Vite production build if dist directory exists
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath));
 }
 
-// Initialize SQLite tables & seeds on startup
-initDB().catch((err) => console.error('Failed to initialize database:', err));
+// Note: initDB() is awaited right before app.listen() at the bottom of this file.
 
 // Health Check
 app.get('/api/health', (req, res) => {
@@ -77,7 +99,7 @@ app.get('/', (req, res, next) => {
             <a href="/api/stats/platform">GET /api/stats/platform (Platform metrics)</a>
           </div>
           <div class="note">
-            💡 <strong>Frontend Connection:</strong> Set <code>VITE_API_URL=https://${req.headers.host}/api</code> in your Vercel Project Environment Variables.
+            💡 <strong>Frontend Connection:</strong> Set <code>VITE_API_URL=https://${escapeHtml(req.headers.host)}/api</code> in your Vercel Project Environment Variables.
           </div>
         </div>
       </body>
@@ -162,38 +184,47 @@ export const validateStrictPassword = (password) => {
   return { isValid: true };
 };
 
-// Helper to reliably extract userId from multiple token formats
+// Helper to verify HMAC-SHA256 signed session tokens (no unsigned/raw usr_* bypasses)
 export const extractUserIdFromToken = (token) => {
   if (!token || typeof token !== 'string') return null;
   const clean = token.replace(/^Bearer\s+/i, '').trim();
-  if (clean.startsWith('sahakar_jwt.')) {
-    try {
-      const payload = JSON.parse(Buffer.from(clean.split('.')[1], 'base64url').toString('utf8'));
-      return payload.userId || null;
-    } catch (e) {
+  if (!clean.startsWith('sahakar_jwt.')) return null;
+  const parts = clean.split('.');
+  if (parts.length !== 3) return null;
+  const [, payloadB64, sigB64] = parts;
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', SESSION_SECRET)
+      .update(payloadB64)
+      .digest();
+    const providedSig = Buffer.from(sigB64, 'base64url');
+    if (expectedSig.length !== providedSig.length || !crypto.timingSafeEqual(expectedSig, providedSig)) {
       return null;
     }
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!payload.userId) return null;
+    if (payload.exp && Date.now() > payload.exp) return null;
+    return payload.userId;
+  } catch {
+    return null;
   }
-  if (clean.startsWith('token_jwt_')) {
-    const stripped = clean.slice('token_jwt_'.length);
-    const lastIdx = stripped.lastIndexOf('_');
-    return lastIdx > 0 ? stripped.slice(0, lastIdx) : stripped;
-  }
-  if (clean.startsWith('usr_')) {
-    return clean;
-  }
-  return null;
 };
 
-// Generate robust signed session token
+// Generate HMAC-SHA256 signed session token with expiration
 export const generateUserToken = (user) => {
   const payload = {
     userId: user.id,
     role: user.role,
     phone: user.phone,
-    timestamp: Date.now()
+    iat: Date.now(),
+    exp: Date.now() + TOKEN_TTL_MS
   };
-  return `sahakar_jwt.${Buffer.from(JSON.stringify(payload)).toString('base64url')}`;
+  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sigB64 = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payloadB64)
+    .digest('base64url');
+  return `sahakar_jwt.${payloadB64}.${sigB64}`;
 };
 
 // Authentication Middleware to verify token and attach req.user
@@ -239,17 +270,20 @@ app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, phone, email, password, role = 'customer', aadhaarNo, societyId, category, hourlyRate } = req.body;
 
-    // 1. Role validation
-    const allowedRoles = ['customer', 'worker', 'society_admin', 'federation_admin', 'super_admin'];
-    if (!allowedRoles.includes(role)) {
-      return res.status(400).json({ success: false, error: `Invalid role '${role}'. Allowed roles: ${allowedRoles.join(', ')}` });
+    // 1. Role validation (public registration restricted to non-privileged roles)
+    const publicAllowedRoles = ['customer', 'worker'];
+    if (!publicAllowedRoles.includes(role)) {
+      return res.status(403).json({
+        success: false,
+        error: `Self-registration is not allowed for role '${role}'. Allowed roles: ${publicAllowedRoles.join(', ')}.`
+      });
     }
 
     // 2. Strict Full Name validation
     if (!name || typeof name !== 'string' || name.trim().length < 3) {
       return res.status(400).json({ success: false, error: 'Full name must be at least 3 characters long.' });
     }
-    if (!/^[a-zA-Z\s.'-]+$/.test(name.trim())) {
+    if (!/^[\p{L}\p{M}\s.'-]+$/u.test(name.trim())) {
       return res.status(400).json({ success: false, error: 'Full name can only contain letters, spaces, and hyphens.' });
     }
 
@@ -278,6 +312,7 @@ app.post('/api/auth/register', async (req, res) => {
 
     // 6. Strict Worker KYC & Wage Floor validation
     let cleanAadhaar = null;
+    let validatedHourlyRate = 350;
     if (role === 'worker') {
       if (!aadhaarNo || typeof aadhaarNo !== 'string') {
         return res.status(400).json({ success: false, error: 'Aadhaar Number is mandatory for Worker KYC.' });
@@ -297,6 +332,7 @@ app.post('/api/auth/register', async (req, res) => {
       if (rateNum > 5000) {
         return res.status(400).json({ success: false, error: 'Hourly rate cannot exceed ₹5,000/hr.' });
       }
+      validatedHourlyRate = rateNum;
     }
 
     // 7. Strict Multi-Entity Uniqueness Check across ALL Roles (Customer, Worker, Admin)
@@ -395,16 +431,21 @@ app.post('/api/auth/register', async (req, res) => {
       ];
       const photo = photos[Math.floor(Math.random() * photos.length)];
 
+      const workerKycStatus = req.body.kycStatus || 'Aadhaar Verified (Pending Society Seal)';
+      const workerPoliceStatus = req.body.policeVerification || 'Pending Verification';
+      const workerAyushman = req.body.ayushmanCard || `AB-${cleanAadhaar || '2026'}`;
+      const workerPf = req.body.pfAccountNumber || `DL/CPM/${Date.now().toString().slice(-5)}`;
+
       await dbRun(`
         INSERT INTO workers (id, name, photo, category, societyId, societyName, rating, reviewsCount, jobsCompleted, experienceYears, hourlyRate, lat, lng, ncctLevel, kycStatus, policeVerification, ayushmanCard, pfAccountNumber, onDuty, skills, phone)
-        VALUES (?, ?, ?, ?, ?, ?, 5.0, 1, 1, 2, ?, ?, ?, 'Level 2 Certified Craftsman', 'Aadhaar & NCCT Verified', 'Clear (Verified by Police)', ?, ?, 1, ?, ?)
-      `, [workerId, name.trim(), photo, category || 'electrician', societyId || 'soc_delhi_1', societyName, hourlyRate || 350, lat, lng, `AB-${cleanAadhaar || '2026'}`, `DL/CPM/${Date.now().toString().slice(-5)}`, JSON.stringify([category ? category.toUpperCase() + ' Specialist' : 'General Skilled Service']), formattedPhone]);
+        VALUES (?, ?, ?, ?, ?, ?, 5.0, 1, 1, 2, ?, ?, ?, 'Level 2 Certified Craftsman', ?, ?, ?, ?, 1, ?, ?)
+      `, [workerId, name.trim(), photo, category || 'electrician', societyId || 'soc_delhi_1', societyName, validatedHourlyRate, lat, lng, workerKycStatus, workerPoliceStatus, workerAyushman, workerPf, JSON.stringify([category ? category.toUpperCase() + ' Specialist' : 'General Skilled Service']), formattedPhone]);
 
       const wRow = await dbGet('SELECT * FROM workers WHERE id = ?', [workerId]);
       if (wRow) {
         createdWorker = {
           ...wRow,
-          skills: JSON.parse(wRow.skills || '[]'),
+          skills: safeJsonParse(wRow.skills, []),
           onDuty: Boolean(wRow.onDuty),
           distanceKm: 0.1
         };
@@ -442,10 +483,17 @@ app.post('/api/auth/login', async (req, res) => {
 
     const formattedPhone = phoneDigits.length === 10 ? `+91 ${phoneDigits.slice(0, 5)} ${phoneDigits.slice(5)}` : null;
 
-    const user = await dbGet(
-      'SELECT * FROM users WHERE phone = ? OR phone = ? OR phone LIKE ? OR email = ?',
-      [trimmedInput, formattedPhone || trimmedInput, `%${phoneDigits || 'none'}`, trimmedInput.toLowerCase()]
-    );
+    let user = await dbGet('SELECT * FROM users WHERE LOWER(email) = ?', [trimmedInput.toLowerCase()]);
+    if (!user && phoneDigits.length === 10) {
+      user = await dbGet(
+        'SELECT * FROM users WHERE phone = ? OR phone = ?',
+        [trimmedInput, formattedPhone]
+      );
+      if (!user) {
+        const candidates = await dbAll('SELECT * FROM users');
+        user = candidates.find((u) => (u.phone || '').replace(/\D/g, '').slice(-10) === phoneDigits) || null;
+      }
+    }
 
     if (!user) {
       return res.status(401).json({ success: false, error: 'Invalid credentials. Please verify your Mobile/Email and Password.' });
@@ -524,8 +572,10 @@ app.get('/api/auth/me', async (req, res) => {
 app.get('/api/workers', async (req, res) => {
   try {
     const { lat, lng, radiusKm, category, search } = req.query;
-    const userLat = parseFloat(lat) || 28.6139; // Default Connaught Place
-    const userLng = parseFloat(lng) || 77.2090;
+    const parsedLat = parseFloat(lat);
+    const parsedLng = parseFloat(lng);
+    const userLat = Number.isFinite(parsedLat) ? parsedLat : 28.6139; // Default Connaught Place
+    const userLng = Number.isFinite(parsedLng) ? parsedLng : 77.2090;
     const maxRadius = radiusKm !== undefined && !isNaN(parseFloat(radiusKm)) ? parseFloat(radiusKm) : 50;
 
     const rows = await dbAll('SELECT * FROM workers ORDER BY rowid DESC');
@@ -536,7 +586,7 @@ app.get('/api/workers', async (req, res) => {
         : 0.5;
       return {
         ...w,
-        skills: JSON.parse(w.skills || '[]'),
+        skills: safeJsonParse(w.skills, []),
         onDuty: Boolean(w.onDuty),
         distanceKm: parseFloat(distanceKm.toFixed(1))
       };
@@ -545,24 +595,20 @@ app.get('/api/workers', async (req, res) => {
     // Spatial Radius Filter (>= 1000km treated as All-India Nationwide mode)
     let filteredWorkers = (maxRadius >= 1000) ? workers : workers.filter((w) => w.distanceKm <= maxRadius);
 
-    // If radius is too tight and no workers match, still provide all available registered workers rather than an empty screen
-    if (filteredWorkers.length === 0 && workers.length > 0) {
-      filteredWorkers = [...workers].sort((a, b) => a.distanceKm - b.distanceKm);
-    }
-
     workers = filteredWorkers;
 
     // Category Filter
     if (category && category !== 'all') {
-      workers = workers.filter((w) => w.category === category);
+      workers = workers.filter((w) => (w.category || '').toLowerCase() === category.toLowerCase());
     }
 
-    // Search Filter
+    // Search Filter (includes category/trade name)
     if (search) {
       const query = search.toLowerCase();
       workers = workers.filter(
         (w) =>
           (w.name || '').toLowerCase().includes(query) ||
+          (w.category || '').toLowerCase().includes(query) ||
           (w.societyName || '').toLowerCase().includes(query) ||
           (w.skills || []).some((s) => s.toLowerCase().includes(query))
       );
@@ -585,7 +631,7 @@ app.get('/api/workers/:id', async (req, res) => {
   try {
     const worker = await dbGet('SELECT * FROM workers WHERE id = ?', [req.params.id]);
     if (!worker) return res.status(404).json({ success: false, error: 'Worker not found' });
-    worker.skills = JSON.parse(worker.skills || '[]');
+    worker.skills = safeJsonParse(worker.skills, []);
     worker.onDuty = Boolean(worker.onDuty);
     res.json({ success: true, worker });
   } catch (err) {
@@ -594,7 +640,7 @@ app.get('/api/workers/:id', async (req, res) => {
 });
 
 // PATCH /api/workers/:id/duty - Toggle Worker Availability in DB
-app.patch('/api/workers/:id/duty', async (req, res) => {
+app.patch('/api/workers/:id/duty', authenticateToken, requireRoles('worker', 'society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     const { onDuty } = req.body;
     await dbRun('UPDATE workers SET onDuty = ? WHERE id = ?', [onDuty ? 1 : 0, req.params.id]);
@@ -605,7 +651,7 @@ app.patch('/api/workers/:id/duty', async (req, res) => {
 });
 
 // POST /api/workers/:id/approve - Approve Aadhaar KYC in DB
-app.post('/api/workers/:id/approve', async (req, res) => {
+app.post('/api/workers/:id/approve', authenticateToken, requireRoles('society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     await dbRun('UPDATE workers SET kycStatus = ?, ncctLevel = ? WHERE id = ?', ['Aadhaar & NCCT Verified', 'Level 2 Certified Technician', req.params.id]);
     res.json({ success: true, message: 'Worker KYC approved and certified in database' });
@@ -625,7 +671,7 @@ app.get('/api/societies', async (req, res) => {
 });
 
 // PATCH /api/societies/:id/wage-floor
-app.patch('/api/societies/:id/wage-floor', async (req, res) => {
+app.patch('/api/societies/:id/wage-floor', authenticateToken, requireRoles('society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     const { wageFloor } = req.body;
     await dbRun('UPDATE societies SET wageFloor = ? WHERE id = ?', [wageFloor, req.params.id]);
@@ -635,10 +681,31 @@ app.patch('/api/societies/:id/wage-floor', async (req, res) => {
   }
 });
 
-// GET /api/bookings - Fetch real active bookings from DB
-app.get('/api/bookings', async (req, res) => {
+// GET /api/bookings - Fetch active bookings scoped by authenticated role
+app.get('/api/bookings', authenticateToken, async (req, res) => {
   try {
-    const bookings = await dbAll('SELECT * FROM bookings ORDER BY createdAt DESC');
+    const adminRoles = ['society_admin', 'federation_admin', 'super_admin'];
+    let bookings;
+    if (adminRoles.includes(req.user.role)) {
+      bookings = await dbAll('SELECT * FROM bookings ORDER BY createdAt DESC');
+    } else if (req.user.role === 'worker') {
+      const cleanDigits = (req.user.phone || '').replace(/\D/g, '').slice(-10);
+      const allWorkers = await dbAll('SELECT id, name, phone FROM workers');
+      const worker = allWorkers.find(
+        (w) =>
+          (cleanDigits && (w.phone || '').replace(/\D/g, '').slice(-10) === cleanDigits) ||
+          (w.name && req.user.name && (w.name.trim().toLowerCase() === req.user.name.trim().toLowerCase() || req.user.name.includes(w.name)))
+      );
+      bookings = await dbAll(
+        "SELECT * FROM bookings WHERE workerId = ? OR workerName = ? OR workerName = ? OR status = 'Pending' ORDER BY createdAt DESC",
+        [worker?.id || '', worker?.name || '', req.user.name || '']
+      );
+    } else {
+      bookings = await dbAll(
+        'SELECT * FROM bookings WHERE customerPhone = ? OR customerName = ? ORDER BY createdAt DESC',
+        [req.user.phone || '', req.user.name || '']
+      );
+    }
     res.json({ success: true, count: bookings.length, bookings });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -646,7 +713,7 @@ app.get('/api/bookings', async (req, res) => {
 });
 
 // POST /api/bookings - Create real booking in DB
-app.post('/api/bookings', async (req, res) => {
+app.post('/api/bookings', authenticateToken, async (req, res) => {
   try {
     const { 
       workerId, 
@@ -666,24 +733,28 @@ app.post('/api/bookings', async (req, res) => {
     } = req.body;
     
     const worker = await dbGet('SELECT * FROM workers WHERE id = ?', [workerId]);
+    const validHours = Number(hours);
+    if (!Number.isFinite(validHours) || validHours <= 0 || validHours > 24) {
+      return res.status(400).json({ success: false, error: 'Hours must be between 1 and 24.' });
+    }
     const hourlyRate = worker ? worker.hourlyRate : 350;
 
-    const baseWage = hourlyRate * hours;
+    const baseWage = hourlyRate * validHours;
     const welfareContribution = Math.round(baseWage * 0.05);
     const healthInsurance = Math.round(baseWage * 0.02);
     const platformFee = Math.round(baseWage * 0.03);
     const totalAmount = baseWage + welfareContribution + healthInsurance + platformFee;
 
-    const id = `BK-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const id = `BK-2026-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const createdAt = new Date().toISOString().replace('T', ' ').substring(0, 16);
 
-    const finalWorkerLat = workerLat || (worker ? worker.lat : 28.6139);
-    const finalWorkerLng = workerLng || (worker ? worker.lng : 77.2090);
+    const finalWorkerLat = workerLat ?? (worker ? worker.lat : 28.6139);
+    const finalWorkerLng = workerLng ?? (worker ? worker.lng : 77.2090);
 
     await dbRun(`
-      INSERT INTO bookings (id, workerId, workerName, workerPhone, category, customerName, customerPhone, address, scheduledTime, status, isEmergency, baseWage, welfareContribution, healthInsurance, platformFee, totalAmount, customerLat, customerLng, workerLat, workerLng, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [id, workerId, workerName || 'Worker', workerPhone || '', category || 'General Service', customerName || 'Customer', customerPhone || '', address || 'GPS Location', scheduledTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), isEmergency ? 1 : 0, baseWage, welfareContribution, healthInsurance, platformFee, totalAmount, customerLat || null, customerLng || null, finalWorkerLat, finalWorkerLng, createdAt]);
+      INSERT INTO bookings (id, workerId, workerName, workerPhone, workerPhoto, societyName, category, customerName, customerPhone, address, scheduledTime, status, isEmergency, hours, baseWage, welfareContribution, healthInsurance, platformFee, totalAmount, customerLat, customerLng, workerLat, workerLng, workApproved, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+    `, [id, workerId, workerName || 'Worker', workerPhone || '', req.body.workerPhoto || (worker ? worker.photo : null), req.body.societyName || (worker ? worker.societyName : 'Cooperative Society'), category || 'General Service', customerName || 'Customer', customerPhone || '', address || 'GPS Location', scheduledTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), isEmergency ? 1 : 0, validHours, baseWage, welfareContribution, healthInsurance, platformFee, totalAmount, customerLat ?? null, customerLng ?? null, finalWorkerLat, finalWorkerLng, createdAt]);
 
     const createdBooking = await dbGet('SELECT * FROM bookings WHERE id = ?', [id]);
     res.json({ success: true, message: 'Booking created successfully in database', booking: createdBooking });
@@ -693,9 +764,10 @@ app.post('/api/bookings', async (req, res) => {
 });
 
 // POST /api/bookings/:id/accept - Worker accepts booking dispatch
-app.post('/api/bookings/:id/accept', async (req, res) => {
+app.post('/api/bookings/:id/accept', authenticateToken, requireRoles('worker', 'society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
-    await dbRun("UPDATE bookings SET status = 'Accepted' WHERE id = ?", [req.params.id]);
+    const result = await dbRun("UPDATE bookings SET status = 'Accepted' WHERE id = ?", [req.params.id]);
+    if (!result || result.changes === 0) return res.status(404).json({ success: false, error: 'Booking not found' });
     const updatedBooking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Booking accepted by worker', booking: updatedBooking });
   } catch (err) {
@@ -704,10 +776,12 @@ app.post('/api/bookings/:id/accept', async (req, res) => {
 });
 
 // POST /api/bookings/:id/photo - Worker uploads work completion photo
-app.post('/api/bookings/:id/photo', async (req, res) => {
+app.post('/api/bookings/:id/photo', authenticateToken, requireRoles('worker', 'society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
-    const { photo } = req.body;
-    await dbRun("UPDATE bookings SET completionPhoto = ?, status = 'Work Completed - Awaiting Approval' WHERE id = ?", [photo, req.params.id]);
+    const { photo } = req.body || {};
+    if (!photo) return res.status(400).json({ success: false, error: 'Completion photo is required.' });
+    const result = await dbRun("UPDATE bookings SET completionPhoto = ?, status = 'Work Completed - Awaiting Approval' WHERE id = ?", [photo, req.params.id]);
+    if (!result || result.changes === 0) return res.status(404).json({ success: false, error: 'Booking not found' });
     const updatedBooking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Work completion photo uploaded', booking: updatedBooking });
   } catch (err) {
@@ -716,9 +790,10 @@ app.post('/api/bookings/:id/photo', async (req, res) => {
 });
 
 // POST /api/bookings/:id/approve - Customer approves work
-app.post('/api/bookings/:id/approve', async (req, res) => {
+app.post('/api/bookings/:id/approve', authenticateToken, async (req, res) => {
   try {
-    await dbRun("UPDATE bookings SET status = 'Approved - Ready for Payment' WHERE id = ?", [req.params.id]);
+    const result = await dbRun("UPDATE bookings SET status = 'Approved - Ready for Payment', workApproved = 1 WHERE id = ?", [req.params.id]);
+    if (!result || result.changes === 0) return res.status(404).json({ success: false, error: 'Booking not found' });
     const updatedBooking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Work approved by customer', booking: updatedBooking });
   } catch (err) {
@@ -727,9 +802,10 @@ app.post('/api/bookings/:id/approve', async (req, res) => {
 });
 
 // POST /api/bookings/:id/redo - Customer requests redo
-app.post('/api/bookings/:id/redo', async (req, res) => {
+app.post('/api/bookings/:id/redo', authenticateToken, async (req, res) => {
   try {
-    await dbRun("UPDATE bookings SET status = 'Redo Requested', completionPhoto = NULL WHERE id = ?", [req.params.id]);
+    const result = await dbRun("UPDATE bookings SET status = 'Redo Requested', completionPhoto = NULL, workApproved = 0 WHERE id = ?", [req.params.id]);
+    if (!result || result.changes === 0) return res.status(404).json({ success: false, error: 'Booking not found' });
     const updatedBooking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Redo requested', booking: updatedBooking });
   } catch (err) {
@@ -738,9 +814,10 @@ app.post('/api/bookings/:id/redo', async (req, res) => {
 });
 
 // POST /api/bookings/:id/pay - Complete UPI payment in DB
-app.post('/api/bookings/:id/pay', async (req, res) => {
+app.post('/api/bookings/:id/pay', authenticateToken, async (req, res) => {
   try {
-    await dbRun("UPDATE bookings SET status = 'Confirmed & Paid' WHERE id = ?", [req.params.id]);
+    const result = await dbRun("UPDATE bookings SET status = 'Confirmed & Paid' WHERE id = ?", [req.params.id]);
+    if (!result || result.changes === 0) return res.status(404).json({ success: false, error: 'Booking not found' });
     const updatedBooking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'Escrow payment processed and recorded in database', booking: updatedBooking });
   } catch (err) {
@@ -749,7 +826,7 @@ app.post('/api/bookings/:id/pay', async (req, res) => {
 });
 
 // PATCH /api/bookings/:id/status or PATCH /api/bookings/:id - Generic booking update
-app.patch(['/api/bookings/:id', '/api/bookings/:id/status'], async (req, res) => {
+app.patch(['/api/bookings/:id', '/api/bookings/:id/status'], authenticateToken, async (req, res) => {
   try {
     const { status, completionPhoto, workerLat, workerLng } = req.body || {};
     const booking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.id]);
@@ -757,7 +834,19 @@ app.patch(['/api/bookings/:id', '/api/bookings/:id/status'], async (req, res) =>
       return res.status(404).json({ success: false, error: 'Booking not found' });
     }
 
+    const allowedStatuses = [
+      'Pending',
+      'Accepted',
+      'Work Completed - Awaiting Approval',
+      'Approved - Ready for Payment',
+      'Redo Requested',
+      'Confirmed & Paid',
+      'Cancelled'
+    ];
     if (status) {
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({ success: false, error: `Invalid booking status '${status}'.` });
+      }
       await dbRun('UPDATE bookings SET status = ? WHERE id = ?', [status, req.params.id]);
     }
     if (completionPhoto) {
@@ -789,12 +878,12 @@ app.get('/api/ai/forecast', async (req, res) => {
 app.get('/api/welfare/stats', async (req, res) => {
   try {
     const totalWorkers = await dbGet('SELECT COUNT(*) as count FROM workers');
-    const totalBookings = await dbGet('SELECT COUNT(*) as count, SUM(welfareContribution) as totalWelfare FROM bookings WHERE status LIKE "%Paid%"');
+    const totalBookings = await dbGet("SELECT COUNT(*) as count, SUM(welfareContribution) as totalWelfare FROM bookings WHERE status LIKE '%Paid%'");
 
     res.json({
       success: true,
-      activeWorkersInsured: (totalWorkers.count || 0) * 260,
-      totalWelfareDisbursed: `₹ ${(totalBookings.totalWelfare || 50000).toLocaleString()}`,
+      activeWorkersInsured: totalWorkers.count || 0,
+      totalWelfareDisbursed: `₹ ${(totalBookings.totalWelfare || 0).toLocaleString()}`,
       accidentalCoverLimit: '₹ 5,00,000 per worker',
       ayushmanCoverage: '100% Aadhaar Linked',
       fairWageIndex: '100% Guaranteed Above Floor'
@@ -810,7 +899,7 @@ app.get('/api/stats/platform', async (req, res) => {
     const totalSocieties = await dbGet('SELECT COUNT(*) as count FROM societies');
     const totalWorkers = await dbGet('SELECT COUNT(*) as count FROM workers');
     const totalBookings = await dbGet('SELECT COUNT(*) as count FROM bookings');
-    const paidBookings = await dbGet('SELECT COUNT(*) as count, COALESCE(SUM(totalAmount), 0) as totalRevenue, COALESCE(SUM(welfareContribution), 0) as totalWelfare FROM bookings WHERE status LIKE "%Paid%"');
+    const paidBookings = await dbGet("SELECT COUNT(*) as count, COALESCE(SUM(totalAmount), 0) as totalRevenue, COALESCE(SUM(welfareContribution), 0) as totalWelfare FROM bookings WHERE status LIKE '%Paid%'");
     const avgRating = await dbGet('SELECT COALESCE(AVG(rating), 0) as avg FROM workers');
 
     res.json({
@@ -840,44 +929,85 @@ app.get('/api/stats/categories', async (req, res) => {
   }
 });
 
-// Global In-Memory active SOS state
-let activeSosAlert = null;
-
-// POST /api/sos/trigger
-app.post('/api/sos/trigger', (req, res) => {
-  const { workerId, workerName, workerPhone, lat, lng, reason, customerAddress } = req.body || {};
-  activeSosAlert = {
-    active: true,
-    alertId: 'SOS-' + Date.now(),
-    workerId: workerId || 'unknown',
-    workerName: workerName || 'Cooperative Worker',
-    workerPhone: workerPhone || '',
-    lat: lat || 28.6139,
-    lng: lng || 77.2090,
-    reason: reason || 'Worker Emergency SOS Activated',
-    customerAddress: customerAddress || 'On-duty job location',
-    timestamp: new Date().toISOString()
-  };
-  res.json({ success: true, message: 'SOS broadcasted to peer radar and society vigilance desk', sos: activeSosAlert });
-});
-
-// POST /api/sos/deactivate
-app.post('/api/sos/deactivate', (req, res) => {
-  const { pin } = req.body || {};
-  if (pin && pin !== '1234' && pin !== '9999') {
-    return res.status(400).json({ success: false, error: 'Invalid 4-digit safety PIN' });
+// POST /api/sos/trigger (unified with SQLite emergency_alerts)
+app.post('/api/sos/trigger', authenticateToken, async (req, res) => {
+  try {
+    const { workerId, workerName, workerPhone, lat, lng, reason, customerAddress, incidentType } = req.body || {};
+    const alertId = 'SOS-' + Date.now().toString(36).toUpperCase();
+    const dispatchedAt = new Date().toISOString();
+    const finalLat = lat ?? 28.6139;
+    const finalLng = lng ?? 77.2090;
+    const finalIncident = incidentType || reason || 'Worker Emergency SOS Activated';
+    const finalLocation = customerAddress || 'On-duty job location';
+    await dbRun(
+      'INSERT INTO emergency_alerts (id, workerId, workerName, workerPhone, incidentType, location, status, dispatchedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [alertId, workerId || 'unknown', workerName || 'Cooperative Worker', workerPhone || '', finalIncident, finalLocation, 'RESPONDING', dispatchedAt]
+    );
+    const sos = {
+      active: true,
+      alertId,
+      workerId: workerId || 'unknown',
+      workerName: workerName || 'Cooperative Worker',
+      workerPhone: workerPhone || '',
+      lat: finalLat,
+      lng: finalLng,
+      reason: finalIncident,
+      customerAddress: finalLocation,
+      timestamp: dispatchedAt
+    };
+    res.json({ success: true, message: 'SOS broadcasted to peer radar and society vigilance desk', sos });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
-  activeSosAlert = null;
-  res.json({ success: true, message: 'SOS deactivated safely' });
 });
 
-// GET /api/sos/active
-app.get('/api/sos/active', (req, res) => {
-  res.json({ success: true, sos: activeSosAlert });
+// POST /api/sos/deactivate (unified with SQLite emergency_alerts)
+app.post('/api/sos/deactivate', authenticateToken, async (req, res) => {
+  try {
+    const { pin, alertId } = req.body || {};
+    const validPin = process.env.SOS_STANDDOWN_PIN;
+    const isPinValid = validPin
+      ? pin === validPin
+      : (pin === '1234' || pin === '9999');
+    if (!pin || !isPinValid) {
+      return res.status(400).json({ success: false, error: 'Valid 4-digit safety PIN is required to deactivate SOS.' });
+    }
+    const resolvedAt = new Date().toISOString();
+    if (alertId) {
+      await dbRun("UPDATE emergency_alerts SET status = 'RESOLVED', resolvedAt = ? WHERE id = ?", [resolvedAt, alertId]);
+    } else {
+      await dbRun("UPDATE emergency_alerts SET status = 'RESOLVED', resolvedAt = ? WHERE status IN ('ACTIVE', 'RESPONDING')", [resolvedAt]);
+    }
+    res.json({ success: true, message: 'SOS deactivated safely' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /api/sos/active (reads live active alert from SQLite emergency_alerts)
+app.get('/api/sos/active', authenticateToken, async (req, res) => {
+  try {
+    const alert = await dbGet("SELECT * FROM emergency_alerts WHERE status IN ('ACTIVE', 'RESPONDING') ORDER BY dispatchedAt DESC LIMIT 1");
+    const sos = alert
+      ? {
+          active: true,
+          alertId: alert.id,
+          workerId: alert.workerId,
+          workerName: alert.workerName,
+          workerPhone: alert.workerPhone,
+          reason: alert.incidentType,
+          customerAddress: alert.location,
+          timestamp: alert.dispatchedAt
+        }
+      : null;
+    res.json({ success: true, sos });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // GET /api/worker/my-stats — Logged-in worker's real earnings & stats
-app.get('/api/worker/my-stats', async (req, res) => {
+app.get('/api/worker/my-stats', authenticateToken, async (req, res) => {
   try {
     const { userId } = req.query;
     if (!userId) return res.status(400).json({ success: false, error: 'userId required' });
@@ -912,12 +1042,14 @@ app.get('/api/worker/my-stats', async (req, res) => {
       (w.phone && cleanUserDigits && w.phone.replace(/\D/g, '').slice(-10) === cleanUserDigits)
     );
 
-    // Get earnings from bookings assigned to this worker
+    // Get earnings from bookings assigned to this worker (match by workerId OR worker name)
+    const targetWorkerId = worker ? worker.id : '';
+    const targetWorkerName = worker ? worker.name : user.name;
     const today = new Date().toISOString().substring(0, 10);
-    const todayEarnings = await dbGet('SELECT COALESCE(SUM(baseWage), 0) as total FROM bookings WHERE workerName = ? AND status LIKE "%Paid%" AND createdAt LIKE ?', [user.name, today + '%']);
-    const monthlyEarnings = await dbGet('SELECT COALESCE(SUM(baseWage), 0) as total FROM bookings WHERE workerName = ? AND status LIKE "%Paid%"', [user.name]);
-    const welfareSaved = await dbGet('SELECT COALESCE(SUM(welfareContribution), 0) as total FROM bookings WHERE workerName = ? AND status LIKE "%Paid%"', [user.name]);
-    const jobsCompleted = await dbGet('SELECT COUNT(*) as count FROM bookings WHERE workerName = ? AND status LIKE "%Paid%"', [user.name]);
+    const todayEarnings = await dbGet("SELECT COALESCE(SUM(baseWage), 0) as total FROM bookings WHERE (workerId = ? OR workerName = ? OR workerName = ?) AND status LIKE '%Paid%' AND createdAt LIKE ?", [targetWorkerId, targetWorkerName, user.name, today + '%']);
+    const monthlyEarnings = await dbGet("SELECT COALESCE(SUM(baseWage), 0) as total FROM bookings WHERE (workerId = ? OR workerName = ? OR workerName = ?) AND status LIKE '%Paid%'", [targetWorkerId, targetWorkerName, user.name]);
+    const welfareSaved = await dbGet("SELECT COALESCE(SUM(welfareContribution), 0) as total FROM bookings WHERE (workerId = ? OR workerName = ? OR workerName = ?) AND status LIKE '%Paid%'", [targetWorkerId, targetWorkerName, user.name]);
+    const jobsCompleted = await dbGet("SELECT COUNT(*) as count FROM bookings WHERE (workerId = ? OR workerName = ? OR workerName = ?) AND status LIKE '%Paid%'", [targetWorkerId, targetWorkerName, user.name]);
 
     res.json({
       success: true,
@@ -943,11 +1075,11 @@ app.get('/api/worker/my-stats', async (req, res) => {
 });
 
 // GET /api/society/pending-workers — Workers pending KYC in a society
-app.get('/api/society/pending-workers', async (req, res) => {
+app.get('/api/society/pending-workers', authenticateToken, requireRoles('society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     const { societyId } = req.query;
     // Get workers whose KYC is not fully verified
-    let query = 'SELECT * FROM workers WHERE kycStatus NOT LIKE "%Verified%"';
+    let query = "SELECT * FROM workers WHERE kycStatus NOT LIKE '%Verified%'";
     const params = [];
     if (societyId) {
       query += ' AND societyId = ?';
@@ -958,7 +1090,8 @@ app.get('/api/society/pending-workers', async (req, res) => {
       id: w.id,
       name: w.name,
       category: w.category,
-      aadhaar: w.ayushmanCard ? 'XXXX-XXXX-' + w.ayushmanCard.slice(-4) : 'Not Provided',
+      aadhaar: 'Pending KYC',
+      ayushmanCardMasked: w.ayushmanCard ? 'XXXX-XXXX-' + w.ayushmanCard.slice(-4) : 'Not Provided',
       policeVerification: w.policeVerification,
       appliedLevel: w.ncctLevel,
       society: w.societyName,
@@ -972,14 +1105,14 @@ app.get('/api/society/pending-workers', async (req, res) => {
 });
 
 // GET /api/federation/stats — Aggregated federation-level stats
-app.get('/api/federation/stats', async (req, res) => {
+app.get('/api/federation/stats', authenticateToken, requireRoles('federation_admin', 'super_admin'), async (req, res) => {
   try {
     const totalSocieties = await dbGet('SELECT COUNT(*) as count FROM societies');
     const totalWorkers = await dbGet('SELECT COUNT(*) as count FROM workers');
     const onDutyWorkers = await dbGet('SELECT COUNT(*) as count FROM workers WHERE onDuty = 1');
     const avgRating = await dbGet('SELECT COALESCE(AVG(rating), 0) as avg FROM workers');
     const totalReviews = await dbGet('SELECT COALESCE(SUM(reviewsCount), 0) as total FROM workers');
-    const paidBookings = await dbGet('SELECT COALESCE(SUM(totalAmount), 0) as totalRevenue, COALESCE(SUM(welfareContribution), 0) as totalWelfare FROM bookings WHERE status LIKE "%Paid%"');
+    const paidBookings = await dbGet("SELECT COALESCE(SUM(totalAmount), 0) as totalRevenue, COALESCE(SUM(welfareContribution), 0) as totalWelfare FROM bookings WHERE status LIKE '%Paid%'");
 
     const utilizationRate = totalWorkers.count > 0 ? ((onDutyWorkers.count / totalWorkers.count) * 100).toFixed(1) : '0';
 
@@ -999,13 +1132,13 @@ app.get('/api/federation/stats', async (req, res) => {
 });
 
 // GET /api/admin/state-metrics — Per-society breakdown for SuperAdmin
-app.get('/api/admin/state-metrics', async (req, res) => {
+app.get('/api/admin/state-metrics', authenticateToken, requireRoles('federation_admin', 'super_admin'), async (req, res) => {
   try {
     const societies = await dbAll('SELECT * FROM societies');
     const metrics = [];
     for (const s of societies) {
       const workerCount = await dbGet('SELECT COUNT(*) as count FROM workers WHERE societyId = ?', [s.id]);
-      const paidData = await dbGet('SELECT COALESCE(SUM(totalAmount), 0) as revenue FROM bookings b INNER JOIN workers w ON b.workerId = w.id WHERE w.societyId = ? AND b.status LIKE "%Paid%"', [s.id]);
+      const paidData = await dbGet("SELECT COALESCE(SUM(totalAmount), 0) as revenue FROM bookings b INNER JOIN workers w ON b.workerId = w.id WHERE w.societyId = ? AND b.status LIKE '%Paid%'", [s.id]);
       metrics.push({
         state: s.location,
         societyName: s.name,
@@ -1028,12 +1161,11 @@ app.post('/api/admin/reset-database', async (req, res) => {
   try {
     const adminKey = req.headers['x-admin-key'];
     const authHeader = req.headers.authorization;
-    let isAuthorized = adminKey === 'sahakar-secret-reset';
+    const configuredResetKey = process.env.ADMIN_RESET_KEY;
+    let isAuthorized = Boolean(configuredResetKey && adminKey === configuredResetKey);
 
     if (!isAuthorized && authHeader) {
-      const token = authHeader.replace(/^Bearer\s+/i, '');
-      const parts = token.split('_');
-      const userId = parts[2];
+      const userId = extractUserIdFromToken(authHeader);
       if (userId) {
         const user = await dbGet('SELECT role FROM users WHERE id = ?', [userId]);
         if (user && user.role === 'super_admin') {
@@ -1049,6 +1181,10 @@ app.post('/api/admin/reset-database', async (req, res) => {
     const resBookings = await dbRun('DELETE FROM bookings');
     const resUsers = await dbRun("DELETE FROM users WHERE role = 'customer' OR role = 'worker'");
     const resWorkers = await dbRun('DELETE FROM workers');
+    const extraTables = ['tool_rentals', 'emergency_alerts', 'material_vouchers', 'ncct_enrollments', 'welfare_claims', 'sabha_votes', 'sabha_proposals'];
+    for (const tbl of extraTables) {
+      await dbRun(`DELETE FROM ${tbl}`).catch(() => {});
+    }
     await dbRun('VACUUM');
     res.json({
       success: true,
@@ -1142,7 +1278,7 @@ app.get('/api/tenders', async (req, res) => {
 });
 
 // POST /api/tenders — RWA or Institution creates a new community bulk tender
-app.post('/api/tenders', async (req, res) => {
+app.post('/api/tenders', authenticateToken, requireRoles('society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     const { rwaName, title, category, description, unitsCount, workersNeeded, budgetEscrow, location, scheduledDates } = req.body;
     if (!rwaName || !title || !category || !budgetEscrow) {
@@ -1165,11 +1301,14 @@ app.post('/api/tenders', async (req, res) => {
 });
 
 // POST /api/tenders/:id/bid — Cooperative Worker Squad submits a collective tender bid
-app.post('/api/tenders/:id/bid', async (req, res) => {
+app.post('/api/tenders/:id/bid', authenticateToken, requireRoles('worker', 'society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     const { id } = req.params;
     const { squadName, membersCount, leadWorkerName } = req.body;
-    await dbRun('UPDATE samuhik_tenders SET bidsCount = bidsCount + 1 WHERE id = ?', [id]);
+    const result = await dbRun('UPDATE samuhik_tenders SET bidsCount = bidsCount + 1 WHERE id = ?', [id]);
+    if (!result || result.changes === 0) {
+      return res.status(404).json({ success: false, error: `Tender '${id}' not found.` });
+    }
     res.json({
       success: true,
       message: `Cooperative Squad "${squadName || 'Coop Squad'}" bid recorded! Fair-wage split escrow reserved.`,
@@ -1232,7 +1371,7 @@ app.get(['/api/sabha/proposals', '/api/sabha/resolutions'], async (req, res) => 
 });
 
 // POST /api/sabha/proposals (or /api/sabha/resolutions) — Create a new cooperative resolution
-app.post(['/api/sabha/proposals', '/api/sabha/resolutions'], async (req, res) => {
+app.post(['/api/sabha/proposals', '/api/sabha/resolutions'], authenticateToken, requireRoles('society_admin', 'federation_admin', 'super_admin'), async (req, res) => {
   try {
     const { title, description, category, proposedBy, proposedByName } = req.body;
     if (!title || !description) {
@@ -1251,10 +1390,11 @@ app.post(['/api/sabha/proposals', '/api/sabha/resolutions'], async (req, res) =>
 });
 
 // POST /api/sabha/vote or /api/sabha/resolutions/:id/vote — Cast a democratic vote (one-member-one-vote)
-app.post(['/api/sabha/vote', '/api/sabha/resolutions/:id/vote'], async (req, res) => {
+app.post(['/api/sabha/vote', '/api/sabha/resolutions/:id/vote'], authenticateToken, async (req, res) => {
   try {
     const proposalId = req.body.proposalId || req.params.id;
-    const voterId = req.body.voterId || req.user?.id;
+    // Derive voter identity strictly from verified session token to prevent ballot stuffing
+    const voterId = req.user.id;
     const rawVote = req.body.vote;
 
     if (!proposalId || !voterId || rawVote === undefined) {
@@ -1311,7 +1451,7 @@ const computeWageHash = (prevHash, workerId, workerName, amount, bookingId, time
 // GET /api/nyaya/chain — Full immutable fair wage proof ledger
 app.get('/api/nyaya/chain', async (req, res) => {
   try {
-    const paidBookings = await dbAll("SELECT * FROM bookings WHERE status LIKE '%Paid%' ORDER BY createdAt ASC");
+    const paidBookings = await dbAll("SELECT * FROM bookings WHERE status LIKE '%Paid%' ORDER BY createdAt ASC, id ASC");
     const chain = [];
     let prevHash = GENESIS_HASH;
 
@@ -1365,7 +1505,7 @@ app.get('/api/nyaya/verify/:bookingId', async (req, res) => {
     const booking = await dbGet('SELECT * FROM bookings WHERE id = ?', [req.params.bookingId]);
     if (!booking) return res.status(404).json({ success: false, error: 'Booking not found in ledger.' });
 
-    const paidBookings = await dbAll("SELECT * FROM bookings WHERE status LIKE '%Paid%' ORDER BY createdAt ASC");
+    const paidBookings = await dbAll("SELECT * FROM bookings WHERE status LIKE '%Paid%' ORDER BY createdAt ASC, id ASC");
     let prevHash = GENESIS_HASH;
     let targetHash = null;
 
@@ -1461,25 +1601,33 @@ app.get('/api/tools', async (req, res) => {
   }
 });
 
-app.post('/api/tools/rent', async (req, res) => {
+app.post('/api/tools/rent', authenticateToken, async (req, res) => {
   try {
     const { toolId, workerId, workerName, depotLocation, days } = req.body;
     const tool = await dbGet('SELECT * FROM tools WHERE id = ?', [toolId]);
     if (!tool) return res.status(404).json({ success: false, error: 'Tool not found' });
     if (tool.availableCount <= 0) return res.status(400).json({ success: false, error: 'Tool is currently out of stock at this depot' });
 
-    const rentalId = 'RENT-' + Date.now().toString().slice(-6);
+    const validDays = Number(days || 1);
+    if (!Number.isFinite(validDays) || validDays <= 0 || validDays > 30) {
+      return res.status(400).json({ success: false, error: 'Rental duration must be between 1 and 30 days.' });
+    }
+
+    // Atomically reserve stock so concurrent requests cannot drive availableCount negative
+    const stockRes = await dbRun('UPDATE tools SET availableCount = availableCount - 1 WHERE id = ? AND availableCount > 0', [toolId]);
+    if (!stockRes || stockRes.changes === 0) {
+      return res.status(400).json({ success: false, error: 'Tool is currently out of stock at this depot' });
+    }
+
+    const rentalId = `RENT-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const qrPassId = 'PACS-PASS-' + Math.floor(100000 + Math.random() * 900000);
-    const totalCost = (tool.pacsRatePerDay || 50) * (days || 1);
+    const totalCost = (tool.pacsRatePerDay || 50) * validDays;
     const rentedAt = new Date().toISOString();
 
     await dbRun(
       'INSERT INTO tool_rentals (id, toolId, toolName, workerId, workerName, depotLocation, days, totalCost, status, qrPassId, rentedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [rentalId, toolId, tool.name, workerId || 'wrk_default', workerName || 'Worker', depotLocation || tool.depotLocation, days || 1, totalCost, 'ACTIVE', qrPassId, rentedAt]
+      [rentalId, toolId, tool.name, workerId || 'wrk_default', workerName || 'Worker', depotLocation || tool.depotLocation, validDays, totalCost, 'ACTIVE', qrPassId, rentedAt]
     );
-
-    // Decrement stock in database
-    await dbRun('UPDATE tools SET availableCount = availableCount - 1 WHERE id = ?', [toolId]);
 
     res.json({
       success: true,
@@ -1487,7 +1635,7 @@ app.post('/api/tools/rent', async (req, res) => {
         id: rentalId,
         toolId,
         toolName: tool.name,
-        days,
+        days: validDays,
         totalCost,
         qrPassId,
         rentedAt,
@@ -1499,7 +1647,25 @@ app.post('/api/tools/rent', async (req, res) => {
   }
 });
 
-app.get('/api/tools/my-rentals', async (req, res) => {
+app.post('/api/tools/rentals/:id/return', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rental = await dbGet('SELECT * FROM tool_rentals WHERE id = ? OR qrPassId = ?', [id, id]);
+    if (!rental) {
+      return res.status(404).json({ success: false, error: 'Rental record not found' });
+    }
+    if (rental.status === 'RETURNED') {
+      return res.json({ success: true, message: 'Tool already returned', rentalId: rental.id });
+    }
+    await dbRun("UPDATE tool_rentals SET status = 'RETURNED' WHERE id = ?", [rental.id]);
+    await dbRun('UPDATE tools SET availableCount = availableCount + 1 WHERE id = ?', [rental.toolId]);
+    res.json({ success: true, message: 'Tool returned to PACS depot', rentalId: rental.id });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/tools/my-rentals', authenticateToken, async (req, res) => {
   try {
     const { workerId } = req.query;
     const sql = workerId 
@@ -1513,7 +1679,7 @@ app.get('/api/tools/my-rentals', async (req, res) => {
 });
 
 // 2. SURAKSHA BANDHU PEER SOS
-app.post('/api/emergency/sos', async (req, res) => {
+app.post('/api/emergency/sos', authenticateToken, async (req, res) => {
   try {
     const { workerId, workerName, workerPhone, incidentType, location, lat, lng } = req.body;
     const alertId = 'SOS-' + Date.now().toString().slice(-6);
@@ -1558,7 +1724,7 @@ app.post('/api/emergency/sos', async (req, res) => {
   }
 });
 
-app.post('/api/emergency/standdown', async (req, res) => {
+app.post('/api/emergency/standdown', authenticateToken, async (req, res) => {
   try {
     const { alertId } = req.body;
     const resolvedAt = new Date().toISOString();
@@ -1572,30 +1738,36 @@ app.post('/api/emergency/standdown', async (req, res) => {
 });
 
 // 3. MATERIAL CREDIT VAULT (e-RUPI)
-app.get('/api/vouchers', async (req, res) => {
+app.get('/api/vouchers', authenticateToken, async (req, res) => {
   try {
     const { workerId } = req.query;
     const sql = workerId 
       ? 'SELECT * FROM material_vouchers WHERE workerId = ? ORDER BY issuedAt DESC'
       : 'SELECT * FROM material_vouchers ORDER BY issuedAt DESC';
     const vouchers = await dbAll(sql, workerId ? [workerId] : []);
-    const formatted = vouchers.map(v => ({ ...v, items: JSON.parse(v.items || '[]') }));
+    const formatted = vouchers.map(v => ({ ...v, items: safeJsonParse(v.items, []) }));
     res.json({ success: true, count: formatted.length, vouchers: formatted });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.post('/api/vouchers/issue', async (req, res) => {
+app.post('/api/vouchers/issue', authenticateToken, async (req, res) => {
   try {
     const { workerId, workerName, merchantName, merchantUpi, items, amount } = req.body;
+    const itemList = Array.isArray(items) ? items : [];
+    const computedFromItems = itemList.reduce((sum, item) => sum + (Number(item?.price) || 0), 0);
+    const finalAmount = computedFromItems > 0 ? computedFromItems : Number(amount);
+    if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'Voucher amount must be a positive number.' });
+    }
     const voucherId = 'ERUPI-PACS-' + Math.floor(100000 + Math.random() * 900000);
     const issuedAt = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
     await dbRun(
       'INSERT INTO material_vouchers (id, workerId, workerName, merchantName, merchantUpi, items, amount, status, issuedAt, expiresAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [voucherId, workerId || 'wrk_default', workerName || 'Worker', merchantName || 'Local Merchant', merchantUpi || 'pacs@upi', JSON.stringify(items || []), amount || 500, 'ACTIVE', issuedAt, expiresAt]
+      [voucherId, workerId || 'wrk_default', workerName || 'Worker', merchantName || 'Local Merchant', merchantUpi || 'pacs@upi', JSON.stringify(itemList), finalAmount, 'ACTIVE', issuedAt, expiresAt]
     );
 
     res.json({
@@ -1607,9 +1779,9 @@ app.post('/api/vouchers/issue', async (req, res) => {
         workerName,
         merchantName,
         merchantUpi,
-        items,
-        amount,
-        status: 'Active • Guaranteed by PACS Escrow',
+        items: itemList,
+        amount: finalAmount,
+        status: 'ACTIVE',
         issuedAt,
         expiresAt
       }
@@ -1629,7 +1801,7 @@ app.get('/api/ncct/courses', async (req, res) => {
   }
 });
 
-app.post('/api/ncct/enroll', async (req, res) => {
+app.post('/api/ncct/enroll', authenticateToken, async (req, res) => {
   try {
     const { courseId, workerId, workerName } = req.body;
     const course = await dbGet('SELECT * FROM ncct_courses WHERE id = ?', [courseId]);
@@ -1658,7 +1830,7 @@ app.post('/api/ncct/enroll', async (req, res) => {
   }
 });
 
-app.get('/api/ncct/my-enrollments', async (req, res) => {
+app.get('/api/ncct/my-enrollments', authenticateToken, async (req, res) => {
   try {
     const { workerId } = req.query;
     const sql = workerId 
@@ -1672,15 +1844,26 @@ app.get('/api/ncct/my-enrollments', async (req, res) => {
 });
 
 // 5. STATUTORY WELFARE & PF PASSBOOK
-app.get('/api/welfare/passbook', async (req, res) => {
+app.get('/api/welfare/passbook', authenticateToken, async (req, res) => {
   try {
     const { workerId } = req.query;
-    const worker = workerId ? await dbGet('SELECT * FROM workers WHERE id = ?', [workerId]) : null;
+    let worker = workerId ? await dbGet('SELECT * FROM workers WHERE id = ?', [workerId]) : null;
+    if (!worker && workerId) {
+      const userMatch = await dbGet('SELECT * FROM users WHERE id = ?', [workerId]);
+      if (userMatch) {
+        const cleanDigits = (userMatch.phone || '').replace(/\D/g, '').slice(-10);
+        const allWorkers = await dbAll('SELECT * FROM workers');
+        worker = allWorkers.find(w =>
+          (w.phone && cleanDigits && w.phone.replace(/\D/g, '').slice(-10) === cleanDigits) ||
+          (w.name && userMatch.name && (w.name.trim().toLowerCase() === userMatch.name.trim().toLowerCase() || userMatch.name.includes(w.name)))
+        ) || null;
+      }
+    }
     
     // Get paid bookings for this worker
     const paidBookings = await dbAll(
-      "SELECT * FROM bookings WHERE (workerId = ? OR workerName = ?) AND status LIKE '%Paid%' ORDER BY createdAt DESC",
-      [workerId || '', worker?.name || '']
+      "SELECT * FROM bookings WHERE (workerId = ? OR workerId = ? OR workerName = ?) AND status LIKE '%Paid%' ORDER BY createdAt DESC",
+      [worker?.id || '', workerId || '', worker?.name || '']
     );
 
     const bookingWelfare = paidBookings.reduce((sum, b) => sum + (b.welfareContribution || 0), 0);
@@ -1725,30 +1908,39 @@ app.get('/api/welfare/passbook', async (req, res) => {
   }
 });
 
-app.post('/api/welfare/claim', async (req, res) => {
+app.post('/api/welfare/claim', authenticateToken, async (req, res) => {
   try {
-    const { workerId, workerName, claimType, amount, reason } = req.body;
-    const claimId = 'CLM-' + Date.now().toString().slice(-6);
+    const { workerId, workerName, claimType, amount, reason } = req.body || {};
+    const claimAmount = Number(amount ?? 1500);
+    if (!Number.isFinite(claimAmount) || claimAmount <= 0 || claimAmount > 50000) {
+      return res.status(400).json({ success: false, error: 'Claim amount must be between ₹1 and ₹50,000.' });
+    }
+    const claimId = `CLM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const submittedAt = new Date().toISOString();
 
     await dbRun(
       'INSERT INTO welfare_claims (id, workerId, workerName, claimType, amount, reason, status, submittedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [claimId, workerId || 'wrk_default', workerName || 'Worker', claimType || 'Medical Emergency', amount || 1500, reason || 'Hospitalization Support', 'APPROVED', submittedAt]
+      [claimId, req.user.id || workerId || 'wrk_default', workerName || req.user.name || 'Worker', claimType || 'Medical Emergency', claimAmount, reason || 'Hospitalization Support', 'PENDING_REVIEW', submittedAt]
     );
 
     res.json({
       success: true,
       claim: {
         id: claimId,
-        claimType,
-        amount,
-        status: 'APPROVED',
+        claimType: claimType || 'Medical Emergency',
+        amount: claimAmount,
+        status: 'PENDING_REVIEW',
         submittedAt
       }
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// JSON 404 handler for unknown API routes
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
 });
 
 // Single Page Application (SPA) client-side routing fallback
@@ -1759,6 +1951,10 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`SahakarSeva Express API Server is running on http://0.0.0.0:${PORT}`);
-});
+initDB()
+  .catch((err) => console.error('Failed to initialize database:', err))
+  .finally(() => {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`SahakarSeva Express API Server is running on http://0.0.0.0:${PORT}`);
+    });
+  });

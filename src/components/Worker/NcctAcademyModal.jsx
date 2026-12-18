@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 import {
   Award, TrendingUp, BookOpen, CheckCircle2, X, Sparkles,
   Calendar, MapPin, ArrowRight, ShieldCheck, Zap, QrCode,
@@ -56,7 +57,7 @@ export const NcctAcademyModal = ({ isOpen, onClose }) => {
     try {
       setLoading(true);
       // Fetch live courses
-      const cRes = await fetch('/api/ncct/courses');
+      const cRes = await fetch(buildApiUrl('/ncct/courses'));
       const cData = await cRes.json();
       if (cData.success && cData.courses && cData.courses.length > 0) {
         setCourses(cData.courses);
@@ -64,7 +65,7 @@ export const NcctAcademyModal = ({ isOpen, onClose }) => {
 
       // Fetch user's enrollments
       const workerId = user?.id || '';
-      const eRes = await fetch(`/api/ncct/my-enrollments?workerId=${encodeURIComponent(workerId)}`);
+      const eRes = await fetch(buildApiUrl(`/ncct/my-enrollments?workerId=${encodeURIComponent(workerId)}`), { headers: getAuthHeaders() });
       const eData = await eRes.json();
       if (eData.success && eData.enrollments) {
         setEnrolledCourseIds(new Set(eData.enrollments.map(e => e.courseId)));
@@ -86,9 +87,9 @@ export const NcctAcademyModal = ({ isOpen, onClose }) => {
 
   const handleEnroll = async (course) => {
     try {
-      await fetch('/api/ncct/enroll', {
+      await fetch(buildApiUrl('/ncct/enroll'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           courseId: course.id,
           workerId: user?.id || 'wrk_default',

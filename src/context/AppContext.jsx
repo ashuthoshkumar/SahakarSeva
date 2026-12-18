@@ -3,6 +3,7 @@ import {
   pushCloudWorker,
   getSavedBackendUrl,
   setSavedBackendUrl,
+  getAuthHeaders,
   DEFAULT_LAN_IP
 } from '../utils/cloudSync';
 
@@ -27,10 +28,9 @@ const readStorage = (key, fallback = []) => {
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (key === STORAGE_KEYS.WORKERS && Array.isArray(parsed)) {
-      // Purge only legacy synthetic or mock worker templates
-      const syntheticNames = new Set(['Ramesh Kumar', 'Sunita Devi', 'Vikram Singh', 'Pooja Sharma', 'Mohd. Imran', 'Kavita Patil']);
+      // Purge only legacy synthetic worker IDs (avoid filtering real people by common names)
       const legacySyntheticIds = new Set(['wrk_101', 'wrk_102', 'wrk_103', 'wrk_104', 'wrk_105', 'wrk_106', 'worker_1', 'worker_2']);
-      const sanitized = parsed.filter(w => !syntheticNames.has(w.name) && !legacySyntheticIds.has(w.id));
+      const sanitized = parsed.filter(w => !legacySyntheticIds.has(w.id));
       if (sanitized.length !== parsed.length) {
         localStorage.setItem(key, JSON.stringify(sanitized));
       }
@@ -59,10 +59,11 @@ const fetchWithTimeout = (url, options = {}, timeoutMs = 3000) => {
 
 const apiFetch = async (endpoint) => {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const reqOptions = { headers: getAuthHeaders() };
 
   // 1. Try relative endpoint first (handled in <5ms by Vite proxy in dev, same-origin in prod)
   try {
-    const res = await fetchWithTimeout(`${API}${cleanEndpoint}`, {}, 2500);
+    const res = await fetchWithTimeout(`${API}${cleanEndpoint}`, reqOptions, 2500);
     if (res.ok) return await res.json();
   } catch (err) {}
 
@@ -70,14 +71,14 @@ const apiFetch = async (endpoint) => {
   const backendBase = getSavedBackendUrl();
   if (backendBase && backendBase !== '/api') {
     try {
-      const res = await fetchWithTimeout(`${backendBase}${cleanEndpoint}`, {}, 2500);
+      const res = await fetchWithTimeout(`${backendBase}${cleanEndpoint}`, reqOptions, 2500);
       if (res.ok) return await res.json();
     } catch (e) {}
   }
 
   // 3. Try direct local development server fallback
   try {
-    const res = await fetchWithTimeout(`http://localhost:5050/api${cleanEndpoint}`, {}, 2000);
+    const res = await fetchWithTimeout(`http://localhost:5050/api${cleanEndpoint}`, reqOptions, 2000);
     if (res.ok) return await res.json();
   } catch (e) {}
 
@@ -88,7 +89,7 @@ const apiPost = async (endpoint, body) => {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const payload = {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body)
   };
 
@@ -126,7 +127,7 @@ const apiPatch = async (endpoint, body) => {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const payload = {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body)
   };
 
@@ -214,7 +215,7 @@ export const AppProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
 
   const addNotification = (message, type = 'info') => {
-    const id = Date.now();
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setNotifications((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
@@ -293,12 +294,12 @@ export const AppProvider = ({ children }) => {
   // ─── Fetch Workers — Real Database Only (Strictly 0 Synthetic / Fake Workers) ───
   const fetchWorkers = async () => {
     if (!userCoords) return;
+    // Fetch unfiltered worker pool so dashboards, stats, and SOS always see all categories.
+    // Category/search/radius filtering is applied locally in WorkerList & ServiceCatalog.
     const queryParams = new URLSearchParams({
       lat: userCoords[0].toString(),
       lng: userCoords[1].toString(),
-      radiusKm: (radiusKm || 50).toString(),
-      category: selectedCategory,
-      search: searchQuery
+      radiusKm: '5000'
     });
 
     try {
@@ -307,7 +308,18 @@ export const AppProvider = ({ children }) => {
         setWorkers(prev => {
           if (
             prev.length === data.workers.length &&
-            prev.every((w, i) => w.id === data.workers[i]?.id && w.onDuty === data.workers[i]?.onDuty)
+            prev.every((w, i) => {
+              const next = data.workers[i];
+              return (
+                w.id === next?.id &&
+                w.onDuty === next?.onDuty &&
+                w.rating === next?.rating &&
+                w.distanceKm === next?.distanceKm &&
+                w.hourlyRate === next?.hourlyRate &&
+                w.kycStatus === next?.kycStatus &&
+                w.name === next?.name
+              );
+            })
           ) {
             return prev;
           }
@@ -341,7 +353,8 @@ export const AppProvider = ({ children }) => {
               (b, i) =>
                 b.id === data.bookings[i]?.id &&
                 b.status === data.bookings[i]?.status &&
-                b.workApproved === data.bookings[i]?.workApproved
+                b.workApproved === data.bookings[i]?.workApproved &&
+                b.completionPhoto === data.bookings[i]?.completionPhoto
             )
           ) {
             return prev;
@@ -362,7 +375,7 @@ export const AppProvider = ({ children }) => {
   // Fetch Real-Time Platform Stats
   const fetchPlatformStats = async () => {
     const data = await apiFetch('/stats/platform');
-    if (data.success && data.totalSocieties) setPlatformStats(data);
+    if (data.success && data.totalSocieties !== undefined) setPlatformStats(data);
   };
 
   // Fetch Real-Time Category Counts
@@ -470,7 +483,7 @@ export const AppProvider = ({ children }) => {
       };
       setBookings(prev => [newBooking, ...prev.filter(b => b.id !== newBooking.id)]);
     } else {
-      const baseWage = worker.hourlyRate * hours;
+      const baseWage = (Number(worker.hourlyRate) || 350) * (Number(hours) || 1);
       newBooking = {
         id: 'bk_' + Date.now(),
         workerId: worker.id,

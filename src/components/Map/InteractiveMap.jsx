@@ -180,11 +180,13 @@ const MapLayers = ({ userCoords, radiusKm, workers, activeBooking, lang, t, setS
         }}
       />
 
-      {/* Worker Markers */}
-      {workers.map((w) => (
+      {/* Worker Markers (skip records without finite coordinates) */}
+      {workers
+        .filter((w) => Number.isFinite(Number(w.lat)) && Number.isFinite(Number(w.lng)))
+        .map((w) => (
         <Marker
           key={w.id}
-          position={[w.lat, w.lng]}
+          position={[Number(w.lat), Number(w.lng)]}
           icon={createCustomIcon('#0d9488')}
         >
           <Popup>

@@ -10,21 +10,20 @@ export const CrossLanguageChatModal = ({ isOpen, onClose, booking }) => {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
 
-  const [messages, setMessages] = useState(() => {
-    // Initial sample messages contextualized for the booking
-    return [
-      {
-        id: 'msg_1',
-        senderRole: 'customer',
-        senderName: booking?.customerName || 'Customer',
-        originalText: 'Hello, please bring an extra tester and 16A switch.',
-        sourceLang: 'en',
-        translatedText: 'नमस्ते, कृपया एक अतिरिक्त टेस्टर और 16A स्विच साथ लाएं।',
-        targetLang: 'hi',
-        time: 'Just now'
-      }
-    ];
-  });
+  const buildInitialMessages = (targetBooking) => [
+    {
+      id: 'msg_1',
+      senderRole: 'customer',
+      senderName: targetBooking?.customerName || 'Customer',
+      originalText: 'Hello, please bring an extra tester and 16A switch.',
+      sourceLang: 'en',
+      translatedText: 'नमस्ते, कृपया एक अतिरिक्त टेस्टर और 16A स्विच साथ लाएं।',
+      targetLang: 'hi',
+      time: 'Just now'
+    }
+  ];
+
+  const [messages, setMessages] = useState(() => buildInitialMessages(booking));
 
   const [inputText, setInputText] = useState('');
   const [isTranslating, setIsTranslating] = useState(false);
@@ -35,6 +34,14 @@ export const CrossLanguageChatModal = ({ isOpen, onClose, booking }) => {
   const isWorker = user?.role === 'worker';
   const myRole = isWorker ? 'worker' : 'customer';
   const myName = user?.name || (isWorker ? 'Worker' : 'Customer');
+
+  // Reset conversation when switching to a different booking
+  useEffect(() => {
+    setMessages(buildInitialMessages(booking));
+    setInputText('');
+    setIsPlayingAudioId(null);
+    bhashiniStopSpeaking();
+  }, [booking?.id]);
 
   // Auto scroll to bottom of chat
   useEffect(() => {

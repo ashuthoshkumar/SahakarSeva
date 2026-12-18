@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 import {
   Users, Building2, Calendar, MapPin, IndianRupee, ShieldCheck,
   CheckCircle2, ArrowRight, Sparkles, X, ChevronDown, ChevronUp,
@@ -29,7 +30,7 @@ export const SamuhikTendersModal = ({ isOpen, onClose, workerProfile }) => {
   const fetchTenders = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/tenders');
+      const res = await fetch(buildApiUrl('/tenders'));
       const data = await res.json();
       if (data.success && data.tenders && data.tenders.length > 0) {
         setTenders(data.tenders);
@@ -57,9 +58,9 @@ export const SamuhikTendersModal = ({ isOpen, onClose, workerProfile }) => {
     if (!biddingTender) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/tenders/${biddingTender.id}/bid`, {
+      const res = await fetch(buildApiUrl(`/tenders/${encodeURIComponent(biddingTender.id)}/bid`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           squadName,
           membersCount,
@@ -80,6 +81,8 @@ export const SamuhikTendersModal = ({ isOpen, onClose, workerProfile }) => {
           'success'
         );
         fetchTenders();
+      } else {
+        addNotification(data.error || 'Could not submit bid. Please try again.', 'error');
       }
     } catch (err) {
       // Offline fallback
@@ -365,7 +368,7 @@ export const SamuhikTendersModal = ({ isOpen, onClose, workerProfile }) => {
 
       {/* Squad Bid Form Modal Overlay */}
       {biddingTender && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
           <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
             
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">

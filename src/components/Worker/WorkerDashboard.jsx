@@ -13,6 +13,7 @@ import {
 import { translateNcctLevel, translateCategory } from '../../utils/translateHelpers';
 import { compressImage } from '../../utils/imageCompressor';
 import { WelfarePassbookModal } from './WelfarePassbookModal';
+import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 import { NcctAcademyModal } from './NcctAcademyModal';
 import { MaterialCreditModal } from './MaterialCreditModal';
 import { SurakshaBandhuModal } from './SurakshaBandhuModal';
@@ -125,7 +126,7 @@ export const WorkerDashboard = () => {
     const refreshStats = async () => {
       // 1. Try server API
       try {
-        const res = await fetch(`/api/worker/my-stats?userId=${user?.id || ''}`);
+        const res = await fetch(buildApiUrl(`/worker/my-stats?userId=${encodeURIComponent(user?.id || '')}`), { headers: getAuthHeaders() });
         if (res.ok) {
           const contentType = res.headers.get('content-type');
           if (contentType && contentType.includes('application/json')) {
@@ -540,10 +541,10 @@ export const WorkerDashboard = () => {
                             </span>
                           </div>
                           <WorkerNavigationMap
-                            workerLat={b.workerLat || userCoords[0]}
-                            workerLng={b.workerLng || userCoords[1]}
-                            customerLat={b.customerLat || (userCoords[0] + 0.008)}
-                            customerLng={b.customerLng || (userCoords[1] + 0.008)}
+                            workerLat={b.workerLat ?? userCoords?.[0] ?? 28.6139}
+                            workerLng={b.workerLng ?? userCoords?.[1] ?? 77.2090}
+                            customerLat={b.customerLat ?? ((userCoords?.[0] ?? 28.6139) + 0.008)}
+                            customerLng={b.customerLng ?? ((userCoords?.[1] ?? 77.2090) + 0.008)}
                             customerName={b.customerName}
                             customerAddress={b.address}
                             customerPhone={b.customerPhone}

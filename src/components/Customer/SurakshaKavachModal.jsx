@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   ShieldCheck, AlertTriangle, CheckCircle2, X, FileText,
@@ -11,6 +11,15 @@ export const SurakshaKavachModal = ({ isOpen, onClose }) => {
   const [claimCategory, setClaimCategory] = useState('accidental_damage');
   const [claimDescription, setClaimDescription] = useState('');
   const [submittedClaim, setSubmittedClaim] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setClaimView(false);
+      setClaimCategory('accidental_damage');
+      setClaimDescription('');
+      setSubmittedClaim(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

@@ -32,6 +32,15 @@ export const getSavedBackendUrl = () => {
   // 3. In browser environments:
   if (typeof window !== 'undefined' && window.location) {
     const host = window.location.hostname;
+    const protocol = window.location.protocol;
+    // Capacitor Android/iOS WebView loads from capacitor:// or https://localhost with no Vite proxy
+    const isCapacitorNative =
+      protocol === 'capacitor:' ||
+      protocol === 'file:' ||
+      Boolean(window.Capacitor?.isNativePlatform?.());
+    if (isCapacitorNative) {
+      return RENDER_BACKEND;
+    }
     // On localhost / 127.0.0.1 or same-origin dev server: use relative /api (handled by Vite proxy)
     if (host === 'localhost' || host === '127.0.0.1') {
       return '/api';
@@ -49,6 +58,21 @@ export const getSavedBackendUrl = () => {
   return '/api';
 };
 
+export const buildApiUrl = (path) => {
+  const base = getSavedBackendUrl().replace(/\/+$/, '');
+  const cleanPath = String(path || '').startsWith('/') ? path : `/${path}`;
+  return `${base}${cleanPath}`;
+};
+
+export const getAuthHeaders = (extra = {}) => {
+  try {
+    const token = localStorage.getItem('sahakar_token');
+    return token ? { ...extra, Authorization: `Bearer ${token}` } : { ...extra };
+  } catch {
+    return { ...extra };
+  }
+};
+
 export const setSavedBackendUrl = (url) => {
   try {
     if (url) {
@@ -59,23 +83,34 @@ export const setSavedBackendUrl = (url) => {
   } catch (e) {}
 };
 
-// ─── Fetch Workers from Public Cloud Hub (Disabled synthetic / mock data) ───
+// ─── Fetch Workers from Cloud Hub (merges instead of overwriting on push) ───
 export const fetchCloudWorkers = async () => {
-  return [];
+  try {
+    const res = await fetch(`${CLOUD_API_BASE}/${CLOUD_WORKERS_ID}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data?.workers) ? json.data.workers : [];
+  } catch {
+    return [];
+  }
 };
 
-// ─── Push a New Registered Worker to Cloud Hub ───
+// ─── Push a New Registered Worker to Cloud Hub (sanitized, non-destructive merge) ───
 export const pushCloudWorker = async (worker) => {
   if (!worker || !worker.id) return false;
   try {
     const existing = await fetchCloudWorkers();
-    const cleanP = (worker.phone || '').replace(/\D/g, '').slice(-10);
+    // Never publish sensitive credentials or Aadhaar numbers to public endpoints
+    const { password: _pw, aadhaarNo: _aad, ...safeWorker } = worker;
+    const cleanP = (safeWorker.phone || '').replace(/\D/g, '').slice(-10);
     const filtered = existing.filter(w => {
       const wCleanP = (w.phone || '').replace(/\D/g, '').slice(-10);
-      return w.id !== worker.id && (!cleanP || wCleanP !== cleanP);
+      return w.id !== safeWorker.id && (!cleanP || wCleanP !== cleanP);
     });
 
-    const payload = [worker, ...filtered].slice(0, 100); // keep up to 100 latest
+    const payload = [safeWorker, ...filtered].slice(0, 100); // keep up to 100 latest
 
     await fetch(`${CLOUD_API_BASE}/${CLOUD_WORKERS_ID}`, {
       method: 'PUT',
@@ -106,18 +141,19 @@ export const fetchCloudAccounts = async () => {
   }
 };
 
-// ─── Push a New Registered Account to Cloud Hub ───
+// ─── Push a New Registered Account to Cloud Hub (stripped of passwords & Aadhaar) ───
 export const pushCloudAccount = async (account) => {
   if (!account || !account.phone) return false;
   try {
+    const { password: _pw, aadhaarNo: _aad, passwordHash: _pwh, ...safeAccount } = account;
     const existing = await fetchCloudAccounts();
-    const cleanP = (account.phone || '').replace(/\D/g, '').slice(-10);
+    const cleanP = (safeAccount.phone || '').replace(/\D/g, '').slice(-10);
     const filtered = existing.filter(a => {
       const aCleanP = (a.phone || '').replace(/\D/g, '').slice(-10);
-      return (!cleanP || aCleanP !== cleanP) && (account.email ? a.email !== account.email : true);
+      return (!cleanP || aCleanP !== cleanP) && (safeAccount.email ? a.email !== safeAccount.email : true);
     });
 
-    const payload = [account, ...filtered].slice(0, 100);
+    const payload = [safeAccount, ...filtered].slice(0, 100);
 
     await fetch(`${CLOUD_API_BASE}/${CLOUD_ACCOUNTS_ID}`, {
       method: 'PUT',

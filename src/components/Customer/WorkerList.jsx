@@ -69,7 +69,7 @@ export const WorkerList = () => {
             </h3>
 
             <span className="text-xs font-black bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full border border-teal-200">
-              {filteredWorkers.length} {t('workers')}
+              {filteredWorkers.length} {t('workers') !== 'workers' ? t('workers') : (filteredWorkers.length === 1 ? 'Worker' : 'Workers')}
             </span>
           </div>
 
@@ -169,7 +169,12 @@ export const WorkerList = () => {
                         </div>
                       )}
                       {/* Live Online Badge */}
-                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-sm" title="On Duty & Ready"></span>
+                      <span
+                        className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white shadow-sm ${
+                          worker.onDuty === false ? 'bg-slate-400' : 'bg-emerald-500'
+                        }`}
+                        title={worker.onDuty === false ? 'Currently Offline' : 'On Duty & Ready'}
+                      ></span>
                     </div>
 
                     <div>
@@ -201,8 +206,14 @@ export const WorkerList = () => {
                     <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">
                       {(worker.distanceKm != null && !isNaN(worker.distanceKm)) ? worker.distanceKm.toFixed(1) : '0.5'} km
                     </span>
-                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                      ● Available
+                    <span
+                      className={`text-xs font-bold px-1.5 py-0.5 rounded border ${
+                        worker.onDuty === false
+                          ? 'text-slate-600 bg-slate-100 border-slate-200'
+                          : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                      }`}
+                    >
+                      {worker.onDuty === false ? '● Offline' : '● Available'}
                     </span>
                   </div>
                 </div>

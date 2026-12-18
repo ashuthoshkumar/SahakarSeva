@@ -29,22 +29,9 @@ export const AccountPage = () => {
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [serverUrlInput, setServerUrlInput] = useState(() => getSavedBackendUrl ? getSavedBackendUrl() : '/api');
 
-  if (!isAuthenticated || !user) return null;
-
-  const langNames = {
-    en: 'English',
-    hi: 'हिन्दी (Hindi)',
-    mr: 'मराठी (Marathi)',
-    bn: 'বাংলা (Bengali)',
-    ta: 'தமிழ் (Tamil)',
-    te: 'తెలుగు (Telugu)',
-    kn: 'ಕನ್ನಡ (Kannada)',
-    gu: 'ગુજરાતી (Gujarati)'
-  };
-
-  // Compute real worker stats from actual bookings
+  // Compute real worker stats from actual bookings (must run unconditionally before early return)
   const workerStats = useMemo(() => {
-    if (user.role !== 'worker') return null;
+    if (!user || user.role !== 'worker') return null;
     const myBookings = bookings.filter(
       (b) => b.workerName === user.name || b.workerId === user.id
     );
@@ -59,6 +46,19 @@ export const AccountPage = () => {
       totalEarned
     };
   }, [bookings, user]);
+
+  if (!isAuthenticated || !user) return null;
+
+  const langNames = {
+    en: 'English',
+    hi: 'हिन्दी (Hindi)',
+    mr: 'मराठी (Marathi)',
+    bn: 'বাংলা (Bengali)',
+    ta: 'தமிழ் (Tamil)',
+    te: 'తెలుగు (Telugu)',
+    kn: 'ಕನ್ನಡ (Kannada)',
+    gu: 'ગુજરાતી (Gujarati)'
+  };
 
   const menuItems = [
     { icon: Globe, label: t('languageSetting') || 'Language / भाषा', value: langNames[lang] || 'English', action: openLanguageModal, actionLabel: t('change') || 'Change', chevron: true },
@@ -239,10 +239,10 @@ export const AccountPage = () => {
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Backend API Endpoint</span>
               <button
                 onClick={() => {
-                  const defaultUrl = '/api';
-                  setServerUrlInput(defaultUrl);
-                  setSavedBackendUrl(defaultUrl);
-                  addNotification('Reset to default API: ' + defaultUrl, 'info');
+                  setSavedBackendUrl(null);
+                  const resolved = getSavedBackendUrl ? getSavedBackendUrl() : '/api';
+                  setServerUrlInput(resolved);
+                  addNotification('Reset to default API: ' + resolved, 'info');
                 }}
                 className="text-[10px] font-bold text-teal-600 hover:underline"
               >
@@ -305,6 +305,7 @@ export const AccountPage = () => {
       <button
         onClick={() => {
           logout();
+          if (typeof window !== 'undefined') window.location.hash = '';
           addNotification('Logged out successfully!', 'success');
         }}
         className="w-full flex items-center justify-center gap-2.5 px-4 py-4 bg-red-50 hover:bg-red-100 border-2 border-red-200 text-red-700 font-black text-sm rounded-2xl shadow-sm transition-all active:scale-95"

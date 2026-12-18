@@ -284,7 +284,6 @@ export const AuthModal = ({ setActiveTab }) => {
       });
       if (res.success) {
         if (setActiveTab) setActiveTab('home');
-        if (res.worker && addRegisteredWorker) addRegisteredWorker(res.worker);
         if (fetchWorkers) fetchWorkers();
         addNotification('Worker Account Registered with DigiLocker e-KYC & Police Clearance!', 'success');
       } else {
@@ -398,7 +397,7 @@ export const AuthModal = ({ setActiveTab }) => {
             </div>
           )}
 
-          {/* â•â•â•â•â•â•â•â•â•â•â• TAB 1: SIGN IN â•â•â•â•â•â•â•â•â•â•â• */}
+          {/* =========== TAB 1: SIGN IN =========== */}
           {authModalTab === 'login' && (
             <div className="space-y-5">
 
@@ -509,7 +508,7 @@ export const AuthModal = ({ setActiveTab }) => {
             </div>
           )}
 
-          {/* â•â•â•â•â•â•â•â•â•â•â• TAB 2: CUSTOMER REGISTER â•â•â•â•â•â•â•â•â•â•â• */}
+          {/* =========== TAB 2: CUSTOMER REGISTER =========== */}
           {authModalTab === 'register_customer' && (
             <div className="space-y-5">
               <div className="space-y-1">
@@ -623,7 +622,7 @@ export const AuthModal = ({ setActiveTab }) => {
             </div>
           )}
 
-          {/* â•â•â•â•â•â•â•â•â•â•â• TAB 3: WORKER REGISTER (3-STEP) â•â•â•â•â•â•â•â•â•â•â• */}
+          {/* =========== TAB 3: WORKER REGISTER (3-STEP) =========== */}
           {authModalTab === 'register_worker' && (
             <div className="space-y-5">
               
