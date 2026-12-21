@@ -8,7 +8,7 @@
     -ms-text-size-adjust: 100%;
   }
   body {
-    @apply bg-slate-100 text-slate-800 antialiased;
+    @apply bg-slate-50 text-slate-800 antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
     overflow-x: hidden;
@@ -79,10 +79,10 @@
   animation: sosPulse 2s infinite;
 }
 
-/* Custom Scrollbars - thin for mobile */
+/* Custom Scrollbars - clean and subtle */
 ::-webkit-scrollbar {
-  width: 3px;
-  height: 3px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -101,9 +101,11 @@ button, a, [role="button"] {
   user-select: none;
 }
 
-/* Fix input zoom on iOS — keep 16px to prevent auto-zoom */
-input, select, textarea {
-  font-size: 16px !important;
+/* Fix input zoom on iOS only (don't override desktop Tailwind sizing) */
+@media (max-width: 640px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* Modal & Toast Animations */

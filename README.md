@@ -466,7 +466,15 @@ Customer Booking: ₹1,000
 
 ---
 
-## 🔄 Recent Updates & Changelog (v2.2.0)
+## 🔄 Recent Updates & Changelog (v2.3.0)
+
+- ✅ **URL Routing & Protected Routes:** Integrated `react-router-dom` with role-guarded routes (`/`, `/bookings`, `/account`, `/admin/complaints`, `/admin/reports`).
+- ✅ **Admin Governance Views:** Added **Complaints & Disputes Resolution Desk** (`ComplaintsView`) and **Reports & Audit Analytics** (`ReportsView`) with Recharts visualizations and CSV export.
+- ✅ **Clean Role-Selection Landing Page:** Streamlined entry screen for Customers, Workers/Artisans, and Cooperative Admins.
+- ✅ **Security & RBAC Hardening:** Enforced HMAC-SHA256 signed session tokens (`JWT_SECRET`), route-level `authenticateToken` & `requireRoles` middleware, and server-side-only Bhashini credentials.
+- ✅ **UI & Accessibility Polish:** Normalized card/button alignment across all 5 role dashboards, bundled Leaflet CSS locally for offline use, and enabled pinch-to-zoom.
+
+### Previous (v2.2.0)
 
 - ✅ **Sahakari Sabha Integrated:** Interactive democratic voting assembly for workers and admins with live quorum monitoring.
 - ✅ **Nyaya Pramaan Cryptographic Ledger:** SHA-256 Merkle hash chain providing mathematical proof of fair wage disbursement.

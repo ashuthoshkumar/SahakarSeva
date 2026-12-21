@@ -86,44 +86,47 @@ export const SuperAdminDashboard = () => {
       </div>
 
       {/* National KPI Cards — Real Data */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">{t('totalSocieties')}</span>
-            <Building className="w-4 h-4 text-purple-600" />
+            <span className="text-xs font-bold uppercase tracking-wide">{t('totalSocieties')}</span>
+            <Building className="w-4 h-4 text-purple-600 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{platformStats?.totalSocieties || 0} Societies</p>
-          <span className="text-[10px] text-teal-700 font-bold bg-teal-50 px-2 py-0.5 rounded">
+          <span className="text-[11px] text-teal-700 font-bold bg-teal-50 px-2.5 py-0.5 rounded-md self-start">
             {platformStats?.totalWorkers || 0} Verified Skilled Workers
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">{t('totalFairWagesPaid')}</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-bold uppercase tracking-wide">{t('totalFairWagesPaid')}</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{formatCurrency(platformStats?.totalFairWagesPaid || 0)}</p>
-          <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded">
+          <span className="text-[11px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-md self-start">
             Direct Escrow Settlement
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">{t('nationalWageCompliance')}</span>
-            <Scale className="w-4 h-4 text-indigo-600" />
+            <span className="text-xs font-bold uppercase tracking-wide">{t('nationalWageCompliance')}</span>
+            <Scale className="w-4 h-4 text-indigo-600 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{platformStats?.totalBookings || 0} Bookings</p>
+          <span className="text-[11px] text-indigo-700 font-bold bg-indigo-50 px-2.5 py-0.5 rounded-md self-start">
+            Above Minimum Wage Floor
+          </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase">{t('ayushmanCoverage')}</span>
             <ShieldCheck className="w-4 h-4 text-blue-600" />
           </div>
           <p className="text-2xl font-black text-slate-900">⭐ {platformStats?.avgWorkerRating || 0}</p>
-          <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded">
+          <span className="text-[11px] text-blue-700 font-bold bg-blue-50 px-2.5 py-0.5 rounded-md self-start">
             Average Worker Rating
           </span>
         </div>
@@ -131,14 +134,14 @@ export const SuperAdminDashboard = () => {
 
       {/* State-wise Cooperative Roster Table — Real Data */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-            <Globe2 className="w-4 h-4 text-purple-600" />
+            <Globe2 className="w-4 h-4 text-purple-600 shrink-0" />
             <span>{t('stateFederationPerformance')}</span>
           </h3>
           <button
             onClick={handleIssueDirective}
-            className="px-3.5 py-1.5 bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs rounded-xl shadow transition-colors flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs rounded-xl shadow transition-colors flex items-center gap-1.5 self-start sm:self-auto"
           >
             <Sparkles className="w-4 h-4 text-amber-300" /> {t('issueNationalDirective')}
           </button>
@@ -155,7 +158,7 @@ export const SuperAdminDashboard = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full min-w-[680px] text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
                   <th className="py-3 px-4">{t('colState')}</th>

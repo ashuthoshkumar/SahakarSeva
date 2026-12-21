@@ -236,7 +236,7 @@ export const WorkerDashboard = () => {
           </div>
 
           {/* Action Hub: SOS Emergency, Tool Depot & Duty Toggle */}
-          <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
             
             {/* Suraksha Bandhu SOS Button */}
             <button
@@ -244,50 +244,50 @@ export const WorkerDashboard = () => {
                 setSelectedJobForSos(null);
                 setIsSosOpen(true);
               }}
-              className={`px-4 py-3 rounded-2xl font-black text-xs flex items-center gap-2.5 shadow-lg transition-all active:scale-95 cursor-pointer ${
+              className={`h-12 px-4 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer ${
                 activeSosData?.active
-                  ? 'bg-rose-600 text-white animate-pulse ring-4 ring-rose-500/40'
-                  : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow-rose-900/30'
+                  ? 'bg-rose-600 text-white animate-pulse ring-2 ring-rose-400'
+                  : 'bg-red-600 hover:bg-red-500 text-white'
               }`}
             >
-              <ShieldAlert className="w-5 h-5 text-white animate-bounce shrink-0" />
-              <div className="text-left">
-                <span className="block text-[9px] uppercase font-bold text-red-100 tracking-wider">SIH26089 Peer SOS</span>
-                <span className="text-xs font-black tracking-tight">{activeSosData?.active ? '🚨 SOS ACTIVE' : '🚨 SURAKSHA BANDHU'}</span>
+              <ShieldAlert className="w-4 h-4 text-white shrink-0" />
+              <div className="text-left leading-tight">
+                <span className="block text-[9px] uppercase font-semibold text-red-100">Peer Safety</span>
+                <span className="text-xs font-extrabold">{activeSosData?.active ? 'SOS Active' : 'Suraksha SOS'}</span>
               </div>
             </button>
 
             {/* Sahakar Upkaran Bank (PACS Tool Depot) */}
             <button
               onClick={() => setIsToolDepotOpen(true)}
-              className="px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-2.5 shadow-lg shadow-emerald-950/30 transition-all active:scale-95 cursor-pointer"
+              className="h-12 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer"
             >
-              <Wrench className="w-5 h-5 text-emerald-200 shrink-0" />
-              <div className="text-left">
-                <span className="block text-[9px] uppercase font-bold text-emerald-100 tracking-wider">PACS Equipment</span>
-                <span className="text-xs font-black tracking-tight">सहकार उपकरण बैंक</span>
+              <Wrench className="w-4 h-4 text-emerald-100 shrink-0" />
+              <div className="text-left leading-tight">
+                <span className="block text-[9px] uppercase font-semibold text-emerald-100">PACS Depot</span>
+                <span className="text-xs font-extrabold">Tool Bank</span>
               </div>
             </button>
 
             {/* Duty Status Toggle */}
-            <div className="flex items-center gap-3 bg-slate-800/80 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-700">
-              <div>
-                <span className="text-[9px] uppercase font-bold text-slate-400 block">Duty Status</span>
-                <span className={`text-xs font-black ${workerDutyStatus ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  {workerDutyStatus ? '🟢 ON DUTY' : '⚪ OFF DUTY'}
+            <div className="h-12 flex items-center gap-3 bg-slate-800/80 backdrop-blur-md px-3.5 rounded-xl border border-slate-700">
+              <div className="leading-tight">
+                <span className="text-[9px] uppercase font-bold text-slate-400 block">Status</span>
+                <span className={`text-xs font-extrabold ${workerDutyStatus ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {workerDutyStatus ? 'On Duty' : 'Off Duty'}
                 </span>
               </div>
 
               <button
                 onClick={() => toggleWorkerDuty(workerStats?.workerId)}
-                className={`p-1.5 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer ${
+                className={`p-1 rounded-lg transition-all active:scale-95 cursor-pointer ${
                   workerDutyStatus 
                     ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' 
                     : 'bg-slate-700 hover:bg-slate-600 text-slate-300'
                 }`}
                 title="Toggle Online / Offline Status"
               >
-                {workerDutyStatus ? <ToggleRight className="w-6 h-6" /> : <ToggleLeft className="w-6 h-6" />}
+                {workerDutyStatus ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
               </button>
             </div>
 
@@ -297,23 +297,23 @@ export const WorkerDashboard = () => {
       </div>
 
       {/* 2. FOUR KPI FINANCIAL METRIC CARDS (DESKTOP GRID) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
         
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">{t('todaysPayout') || "Today's Payout"}</span>
-            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wide truncate">{t('todaysPayout') || "Today's Payout"}</span>
+            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
           <p className="text-2xl font-black text-slate-900">₹{workerStats?.todayEarnings || 0}</p>
-          <p className="text-[11px] text-emerald-600 font-bold">100% Direct Payout (0% Cut)</p>
+          <p className="text-[11px] text-emerald-600 font-bold">100% Direct Payout</p>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">{t('monthlyIncome') || 'Monthly Earnings'}</span>
-            <div className="p-2 rounded-xl bg-teal-50 text-teal-600">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wide truncate">{t('monthlyIncome') || 'Monthly Earnings'}</span>
+            <div className="p-2 rounded-xl bg-teal-50 text-teal-600 shrink-0">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
@@ -321,10 +321,10 @@ export const WorkerDashboard = () => {
           <p className="text-[11px] text-slate-500 font-medium">Accumulated this month</p>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider truncate">{t('coopWelfareSavings') || 'Welfare Fund (PF)'}</span>
-            <div className="p-2 rounded-xl bg-orange-50 text-orange-600">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wide truncate">{t('coopWelfareSavings') || 'Welfare Fund'}</span>
+            <div className="p-2 rounded-xl bg-orange-50 text-orange-600 shrink-0">
               <HeartHandshake className="w-4 h-4" />
             </div>
           </div>
@@ -332,14 +332,14 @@ export const WorkerDashboard = () => {
           <p className="text-[11px] text-orange-600 font-bold">Health & Pension Ledger</p>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Completed Jobs & Rating</span>
-            <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wide truncate">Completed Jobs</span>
+            <div className="p-2 rounded-xl bg-amber-50 text-amber-600 shrink-0">
               <Star className="w-4 h-4 fill-amber-500" />
             </div>
           </div>
-          <p className="text-2xl font-black text-slate-900">{workerStats?.jobsCompleted} Jobs</p>
+          <p className="text-2xl font-black text-slate-900">{workerStats?.jobsCompleted || 0} Jobs</p>
           <p className="text-[11px] text-amber-700 font-bold">⭐ {workerStats?.rating || 5.0} Rating Average</p>
         </div>
 
@@ -621,7 +621,7 @@ export const WorkerDashboard = () => {
         </div>
 
         {/* 8 Feature Cards Grid — 4 Columns on Large Screens */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
           {/* Card 1: Suraksha Bandhu Peer SOS */}
           <div className={`p-5 rounded-3xl border shadow-sm flex flex-col justify-between space-y-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${
             activeSosData?.active
@@ -663,7 +663,7 @@ export const WorkerDashboard = () => {
               }`}
             >
               <ShieldAlert className="w-4 h-4" />
-              <span>{activeSosData?.active ? '🚨 Active SOS Alert' : '🚨 Open Suraksha Bandhu'}</span>
+              <span>{activeSosData?.active ? 'Active SOS Alert' : 'Open Suraksha Bandhu'}</span>
             </button>
           </div>
 

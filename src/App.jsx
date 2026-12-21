@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -11,10 +12,12 @@ import { LandingPage } from './components/Landing/LandingPage';
 import { CustomerDashboard } from './components/Customer/CustomerDashboard';
 import { WorkerDashboard } from './components/Worker/WorkerDashboard';
 
-// Code-split admin dashboards for optimal initial bundle performance
+// Code-split admin dashboards & governance views for optimal initial bundle performance
 const SocietyDashboard = React.lazy(() => import('./components/SocietyAdmin/SocietyDashboard').then(m => ({ default: m.SocietyDashboard })));
 const FederationDashboard = React.lazy(() => import('./components/FederationAdmin/FederationDashboard').then(m => ({ default: m.FederationDashboard })));
 const SuperAdminDashboard = React.lazy(() => import('./components/SuperAdmin/SuperAdminDashboard').then(m => ({ default: m.SuperAdminDashboard })));
+const ComplaintsView = React.lazy(() => import('./components/Admin/ComplaintsView').then(m => ({ default: m.ComplaintsView })));
+const ReportsView = React.lazy(() => import('./components/Admin/ReportsView').then(m => ({ default: m.ReportsView })));
 import { BookingModal } from './components/Customer/BookingModal';
 import { EmergencyBooking } from './components/Customer/EmergencyBooking';
 import { PaymentModal } from './components/Payment/PaymentModal';
@@ -23,49 +26,130 @@ import { AuthModal } from './components/Auth/AuthModal';
 import { RatingModal } from './components/Customer/RatingModal';
 import { LanguageSelectModal } from './components/Common/LanguageSelectModal';
 
-const MainContent = ({ activeTab, setActiveTab }) => {
+const ADMIN_ROLES = ['society_admin', 'federation_admin', 'super_admin'];
+
+const RouteLoader = () => (
+  <div className="flex items-center justify-center py-20 text-slate-400">
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
+  </div>
+);
+
+const TAB_TO_PATH = {
+  home: '/',
+  bookings: '/bookings',
+  account: '/account',
+  complaints: '/admin/complaints',
+  reports: '/admin/reports'
+};
+
+const pathToTab = (pathname) => {
+  if (pathname.startsWith('/bookings')) return 'bookings';
+  if (pathname.startsWith('/account')) return 'account';
+  if (pathname.startsWith('/admin/complaints')) return 'complaints';
+  if (pathname.startsWith('/admin/reports')) return 'reports';
+  return 'home';
+};
+
+const HomeWorkspace = ({ setActiveTab }) => {
   const { isAuthenticated, user } = useAuth();
-
-  // 1. Unauthenticated visitors: always show Landing Page
-  if (!isAuthenticated) {
-    return <LandingPage setActiveTab={setActiveTab} />;
-  }
-
-  // 2. Worker workspace (Strict role isolation)
-  if (user?.role === 'worker') {
-    if (activeTab === 'account') return <AccountPage />;
-    if (activeTab === 'bookings') return <BookingsPage setActiveTab={setActiveTab} />;
-    return <WorkerDashboard />;
-  }
-
-  // 3. Cooperative & Federation Admin workspace (Strict role isolation)
-  if (['society_admin', 'federation_admin', 'super_admin'].includes(user?.role)) {
-    if (activeTab === 'account') return <AccountPage />;
+  if (!isAuthenticated) return <LandingPage setActiveTab={setActiveTab} />;
+  if (user?.role === 'worker') return <WorkerDashboard />;
+  if (ADMIN_ROLES.includes(user?.role)) {
     return (
-      <React.Suspense fallback={
-        <div className="flex items-center justify-center py-20 text-slate-400">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
-        </div>
-      }>
+      <React.Suspense fallback={<RouteLoader />}>
         {user.role === 'society_admin' && <SocietyDashboard />}
         {user.role === 'federation_admin' && <FederationDashboard />}
         {user.role === 'super_admin' && <SuperAdminDashboard />}
       </React.Suspense>
     );
   }
-
-  // 4. Authenticated customer: Bookings tab
-  if (activeTab === 'bookings') {
-    return <BookingsPage setActiveTab={setActiveTab} />;
-  }
-
-  // 5. Authenticated customer: Account tab
-  if (activeTab === 'account') {
-    return <AccountPage />;
-  }
-
-  // 6. Authenticated customer: Default = CustomerDashboard (Services & Booking workspace)
   return <CustomerDashboard setActiveTab={setActiveTab} />;
+};
+
+const ProtectedRoute = ({ allowedRoles, children }) => {
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated) return <Navigate to="/" replace />;
+  if (allowedRoles && !allowedRoles.includes(user?.role)) return <Navigate to="/" replace />;
+  return children;
+};
+
+const AppShell = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const activeTab = pathToTab(location.pathname);
+
+  const setActiveTab = useCallback((tab) => {
+    const target = TAB_TO_PATH[tab] || '/';
+    if (location.pathname !== target) {
+      navigate(target);
+    }
+  }, [navigate, location.pathname]);
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col antialiased selection:bg-teal-500 selection:text-white">
+      {/* STICKY TOP WEB NAVBAR */}
+      <WebNavbar activeTab={activeTab} setActiveTab={setActiveTab} />
+
+      {/* SPACIOUS DESKTOP MAIN WORKSPACE */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <Routes>
+          <Route path="/" element={<HomeWorkspace setActiveTab={setActiveTab} />} />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute allowedRoles={['customer', 'worker']}>
+                <BookingsPage setActiveTab={setActiveTab} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/account"
+            element={
+              <ProtectedRoute>
+                <AccountPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/complaints"
+            element={
+              <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+                <React.Suspense fallback={<RouteLoader />}>
+                  <ComplaintsView />
+                </React.Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/reports"
+            element={
+              <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+                <React.Suspense fallback={<RouteLoader />}>
+                  <ReportsView />
+                </React.Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+
+      {/* COMPREHENSIVE WEB FOOTER */}
+      <WebFooter setActiveTab={setActiveTab} />
+
+      {/* FLOATING TOAST NOTIFICATIONS */}
+      <ToastNotifications />
+
+      {/* GLOBAL DESKTOP MODALS */}
+      <BookingModal />
+      <EmergencyBooking />
+      <PaymentModal />
+      <InvoiceModal />
+      <AuthModal setActiveTab={setActiveTab} />
+      <RatingModal />
+      <LanguageSelectModal />
+    </div>
+  );
 };
 
 // Floating Toast Notification Renderer
@@ -101,39 +185,13 @@ const ToastNotifications = () => {
 };
 
 export function App() {
-  const [activeTab, setActiveTab] = useState('home');
-
   return (
     <LanguageProvider>
       <AuthProvider>
         <AppProvider>
-          {/* MODERN FULL-WIDTH WEB APPLICATION CONTAINER */}
-          <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col antialiased selection:bg-teal-500 selection:text-white">
-            
-            {/* STICKY TOP WEB NAVBAR */}
-            <WebNavbar activeTab={activeTab} setActiveTab={setActiveTab} />
-
-            {/* SPACIOUS DESKTOP MAIN WORKSPACE */}
-            <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-              <MainContent activeTab={activeTab} setActiveTab={setActiveTab} />
-            </main>
-
-            {/* COMPREHENSIVE WEB FOOTER */}
-            <WebFooter setActiveTab={setActiveTab} />
-
-            {/* FLOATING TOAST NOTIFICATIONS */}
-            <ToastNotifications />
-
-            {/* GLOBAL DESKTOP MODALS */}
-            <BookingModal />
-            <EmergencyBooking />
-            <PaymentModal />
-            <InvoiceModal />
-            <AuthModal setActiveTab={setActiveTab} />
-            <RatingModal />
-            <LanguageSelectModal />
-            
-          </div>
+          <BrowserRouter>
+            <AppShell />
+          </BrowserRouter>
         </AppProvider>
       </AuthProvider>
     </LanguageProvider>

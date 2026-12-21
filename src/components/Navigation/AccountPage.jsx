@@ -86,18 +86,18 @@ export const AccountPage = () => {
     <div className="max-w-4xl mx-auto space-y-6 pb-12 font-sans">
       
       {/* Profile Card */}
-      <div className="bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 rounded-3xl p-5 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-48 h-48 bg-teal-500/15 rounded-full blur-3xl"></div>
+      <div className="bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 rounded-3xl p-6 sm:p-7 text-white shadow-xl relative overflow-hidden">
+        <div className="absolute -top-16 -right-16 w-48 h-48 bg-teal-500/15 rounded-full blur-3xl pointer-events-none"></div>
         
-        <div className="relative z-10 flex items-center gap-4">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-teal-400 to-emerald-400 flex items-center justify-center text-slate-950 font-black text-2xl shadow-lg shadow-teal-500/30 shrink-0">
             {user.name ? user.name[0].toUpperCase() : 'U'}
           </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-black tracking-tight truncate">{user.name || 'User'}</h2>
-            <p className="text-xs text-slate-300 truncate">{user.email || user.phone || ''}</p>
-            <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-teal-200 text-[10px] font-bold border border-white/20">
-              <RoleIcon className="w-3 h-3" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="text-xl font-black tracking-tight truncate">{user.name || 'User'}</h2>
+            <p className="text-xs sm:text-sm text-slate-300 truncate">{user.email || user.phone || ''}</p>
+            <div className="pt-0.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-teal-200 text-[11px] font-bold border border-white/20">
+              <RoleIcon className="w-3.5 h-3.5" />
               <span>{roleInfo.label}</span>
             </div>
           </div>

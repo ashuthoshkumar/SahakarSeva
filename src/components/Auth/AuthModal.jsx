@@ -67,7 +67,7 @@ const FormInput = ({ label, icon: Icon, type = 'text', value, onChange, placehol
       {badge}
     </div>
     <div className="relative">
-      {Icon && <Icon className={`w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${isInvalid ? 'text-red-400' : 'text-slate-400'}`} />}
+      {Icon && <Icon className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${isInvalid ? 'text-red-400' : 'text-slate-400'}`} />}
       <input
         type={isPassword ? (showPassword ? 'text' : 'password') : type}
         value={value}

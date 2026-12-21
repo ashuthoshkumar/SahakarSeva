@@ -15,8 +15,8 @@ export const WebFooter = ({ setActiveTab }) => {
   return (
     <footer className="bg-slate-950 text-slate-400 border-t border-slate-800 text-xs font-sans mt-auto">
       {/* Main Footer Links */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 items-start">
           
           {/* Brand Info */}
           <div className="md:col-span-2 space-y-3">

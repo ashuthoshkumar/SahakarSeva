@@ -3,7 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { 
-  Home, User, ShieldCheck, Globe, Menu, X, LogOut, AlertTriangle, Lock
+  Home, User, ShieldCheck, Globe, Menu, X, LogOut, AlertTriangle, Lock,
+  ShieldAlert, BarChart3, Calendar
 } from 'lucide-react';
 import { translateRole } from '../../utils/translateHelpers';
 import { SahakarLogo } from '../Common/SahakarLogo';
@@ -51,7 +52,7 @@ export const WebNavbar = ({ activeTab, setActiveTab }) => {
               <button
                 onClick={() => handleTabClick('home')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-                  activeTab === 'home' || activeTab === 'bookings'
+                  activeTab === 'home'
                     ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
                 }`}
@@ -59,12 +60,53 @@ export const WebNavbar = ({ activeTab, setActiveTab }) => {
                 <Home className="w-4 h-4" />
                 <span>
                   {user?.role === 'worker'
-                    ? 'WORKER WORKSPACE'
+                    ? 'Worker Hub'
                     : ['society_admin', 'federation_admin', 'super_admin'].includes(user?.role)
-                    ? `${user.role.replace(/_/g, ' ').toUpperCase()} WORKSPACE`
-                    : (t('home') || 'Services & Workers')}
+                    ? 'Dashboard'
+                    : (t('home') || 'Services')}
                 </span>
               </button>
+
+              {['customer', 'worker'].includes(user?.role) && (
+                <button
+                  onClick={() => handleTabClick('bookings')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                    activeTab === 'bookings'
+                      ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                  }`}
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>{t('myBookings') || 'Bookings'}</span>
+                </button>
+              )}
+
+              {['society_admin', 'federation_admin', 'super_admin'].includes(user?.role) && (
+                <>
+                  <button
+                    onClick={() => handleTabClick('complaints')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                      activeTab === 'complaints'
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <ShieldAlert className="w-4 h-4" />
+                    <span>Complaints</span>
+                  </button>
+                  <button
+                    onClick={() => handleTabClick('reports')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                      activeTab === 'reports'
+                        ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <BarChart3 className="w-4 h-4" />
+                    <span>Reports</span>
+                  </button>
+                </>
+              )}
 
               {user?.role && (
                 <span className="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-teal-300 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
@@ -183,6 +225,47 @@ export const WebNavbar = ({ activeTab, setActiveTab }) => {
                     : (t('home') || 'Services & Workers')}
                 </span>
               </button>
+            )}
+
+            {isAuthenticated && ['customer', 'worker'].includes(user?.role) && (
+              <button
+                onClick={() => handleTabClick('bookings')}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left transition-colors ${
+                  activeTab === 'bookings'
+                    ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
+                    : 'text-slate-300 hover:bg-slate-900'
+                }`}
+              >
+                <Calendar className="w-4 h-4 text-teal-400" />
+                <span>{t('myBookings') || 'Bookings'}</span>
+              </button>
+            )}
+
+            {isAuthenticated && ['society_admin', 'federation_admin', 'super_admin'].includes(user?.role) && (
+              <>
+                <button
+                  onClick={() => handleTabClick('complaints')}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left transition-colors ${
+                    activeTab === 'complaints'
+                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                      : 'text-slate-300 hover:bg-slate-900'
+                  }`}
+                >
+                  <ShieldAlert className="w-4 h-4 text-rose-400" />
+                  <span>Complaints & Disputes</span>
+                </button>
+                <button
+                  onClick={() => handleTabClick('reports')}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left transition-colors ${
+                    activeTab === 'reports'
+                      ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
+                      : 'text-slate-300 hover:bg-slate-900'
+                  }`}
+                >
+                  <BarChart3 className="w-4 h-4 text-teal-400" />
+                  <span>Reports & Analytics</span>
+                </button>
+              </>
             )}
 
             {isAuthenticated && (

@@ -200,7 +200,7 @@ export const ServiceCatalog = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 items-stretch">
           {filteredCategories.map((cat) => {
             const IconComponent = iconMap[cat.icon] || Zap;
             const isSelected = selectedCategory === cat.id;
@@ -215,7 +215,7 @@ export const ServiceCatalog = () => {
               <button
                 key={cat.id}
                 onClick={() => handleCategoryClick(cat.id)}
-                className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all duration-200 card-hover relative group ${
+                className={`h-full p-3.5 rounded-2xl border text-left flex flex-col justify-between transition-all duration-200 card-hover relative group ${
                   isSelected
                     ? 'border-teal-600 bg-teal-50/90 shadow-md ring-2 ring-teal-500/30'
                     : 'border-slate-200 bg-white hover:border-teal-300 hover:shadow-sm'
@@ -237,7 +237,7 @@ export const ServiceCatalog = () => {
                         : 'bg-slate-100 text-slate-700 group-hover:bg-teal-100 group-hover:text-teal-800'
                     }`}
                   >
-                    <IconComponent className="w-4.5 h-4.5" />
+                    <IconComponent className="w-5 h-5" />
                   </div>
 
                   {!isSelected && (

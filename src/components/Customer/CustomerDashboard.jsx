@@ -78,13 +78,13 @@ export const CustomerDashboard = ({ setActiveTab }) => {
             </div>
 
             {/* Header Action Buttons: My Bookings, AI Sahayak & Live Sync */}
-            <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto shrink-0">
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-center shrink-0">
               <button
                 type="button"
                 onClick={handleManualSync}
                 disabled={isSyncing}
                 title="Refresh workers from cloud database across all devices"
-                className="px-3.5 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs rounded-2xl shadow-md transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-teal-400 ${isSyncing ? 'animate-spin' : ''}`} />
                 <span>{isSyncing ? 'Syncing...' : 'Live Sync'}</span>
@@ -94,12 +94,12 @@ export const CustomerDashboard = ({ setActiveTab }) => {
                 onClick={() => {
                   if (setActiveTab) setActiveTab('bookings');
                 }}
-                className="px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs rounded-2xl shadow-md transition-all flex items-center gap-2 active:scale-95 cursor-pointer"
+                className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs rounded-xl transition-all flex items-center gap-2 active:scale-95 cursor-pointer"
               >
-                <Calendar className="w-4 h-4 text-teal-400" />
+                <Calendar className="w-3.5 h-3.5 text-teal-400" />
                 <span>{t('bookingsTab') || 'My Bookings'}</span>
                 {myCustomerBookings.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-teal-400 text-slate-950 font-black text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded-full bg-teal-400 text-slate-950 font-black text-[10px] leading-none">
                     {myCustomerBookings.length}
                   </span>
                 )}
@@ -107,9 +107,9 @@ export const CustomerDashboard = ({ setActiveTab }) => {
 
               <button
                 onClick={() => setIsAiModalOpen(true)}
-                className="px-4 py-3 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-black text-xs rounded-2xl shadow-lg shadow-teal-500/20 transition-all flex items-center gap-2 active:scale-95 cursor-pointer"
+                className="px-3.5 py-2.5 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-teal-500/20 transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
-                <Mic className="w-4 h-4" />
+                <Mic className="w-3.5 h-3.5" />
                 <span>{t('aiSahayakDiagnose')}</span>
               </button>
             </div>
@@ -118,35 +118,35 @@ export const CustomerDashboard = ({ setActiveTab }) => {
           {/* Search + Radius + GPS Controls Grid */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
             
-            {/* Search Input (8 cols) */}
-            <div className="md:col-span-8 relative">
+            {/* Search Input (6 cols) */}
+            <div className="md:col-span-6 relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('searchPlaceholder')}
-                className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-400 shadow-md"
+                className="w-full h-12 pl-11 pr-10 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-400 shadow-sm"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
               )}
             </div>
 
-            {/* Radius Selector (2 cols) */}
-            <div className="md:col-span-2 flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-3 rounded-2xl border border-white/20 text-white text-xs">
+            {/* Radius Selector (3 cols) */}
+            <div className="md:col-span-3 flex items-center gap-2 bg-white/10 backdrop-blur-md h-12 px-3.5 rounded-xl border border-white/20 text-white text-xs">
               <MapPin className="w-4 h-4 text-teal-400 shrink-0" />
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">{t('radius')}</span>
+                <span className="text-[9px] uppercase font-bold text-slate-400 block leading-none mb-0.5">{t('radius')}</span>
                 <select
                   value={radiusKm}
                   onChange={(e) => setRadiusKm(Number(e.target.value))}
-                  className="bg-transparent focus:outline-none text-xs font-black text-teal-300 cursor-pointer w-full"
+                  className="bg-transparent focus:outline-none text-xs font-bold text-teal-300 cursor-pointer w-full leading-tight"
                 >
                   <option value={5} className="text-slate-900">5 km</option>
                   <option value={10} className="text-slate-900">10 km</option>
@@ -155,22 +155,22 @@ export const CustomerDashboard = ({ setActiveTab }) => {
                   <option value={100} className="text-slate-900">100 km</option>
                   <option value={250} className="text-slate-900">250 km</option>
                   <option value={500} className="text-slate-900">500 km</option>
-                  <option value={5000} className="text-slate-900">All India (Nationwide)</option>
+                  <option value={5000} className="text-slate-900">All India</option>
                 </select>
               </div>
             </div>
 
-            {/* GPS Live Button (2 cols) */}
-            <div className="md:col-span-2">
+            {/* GPS Live Button (3 cols) */}
+            <div className="md:col-span-3">
               <button
                 onClick={detectUserLocation}
                 disabled={isLocating}
-                className={`w-full h-full py-3 px-3 rounded-2xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 font-extrabold text-xs border border-teal-500/40 flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                className={`w-full h-12 px-3.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 font-bold text-xs border border-teal-500/40 flex items-center justify-center gap-2 transition-all active:scale-95 ${
                   isLocating ? 'animate-pulse text-amber-300 border-amber-500/50' : ''
                 }`}
               >
-                <Navigation className="w-4 h-4" />
-                <span>{isLocating ? (t('locatingGps') || 'Locating...') : (t('liveLocationReady') || 'GPS Live')}</span>
+                <Navigation className="w-4 h-4 shrink-0" />
+                <span className="truncate">{isLocating ? (t('locatingGps') || 'Locating...') : (t('liveLocationReady') || 'GPS Live')}</span>
               </button>
             </div>
 

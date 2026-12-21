@@ -109,45 +109,45 @@ export const FederationDashboard = () => {
       </div>
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">Affiliated Societies</span>
-            <Users className="w-4 h-4 text-indigo-600" />
+            <span className="text-xs font-bold uppercase tracking-wide">Affiliated Societies</span>
+            <Users className="w-4 h-4 text-indigo-600 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{stats.affiliatedSocieties} Societies</p>
-          <span className="text-[10px] text-slate-500 font-medium">{stats.totalRegisteredWorkers} Total Registered Workers</span>
+          <span className="text-[11px] text-slate-500 font-medium">{stats.totalRegisteredWorkers} Total Registered Workers</span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">Fair Wages Disbursed</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-bold uppercase tracking-wide">Fair Wages Disbursed</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{formatCurrency(stats.monthlyFairWages)}</p>
-          <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded">
+          <span className="text-[11px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-md self-start">
             Direct Escrow Settlement
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">Federation Welfare Fund</span>
-            <ShieldCheck className="w-4 h-4 text-teal-600" />
+            <span className="text-xs font-bold uppercase tracking-wide">Federation Welfare Fund</span>
+            <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{formatCurrency(stats.welfareFundTotal)}</p>
-          <span className="text-[10px] text-teal-700 font-bold bg-teal-50 px-2 py-0.5 rounded">
+          <span className="text-[11px] text-teal-700 font-bold bg-teal-50 px-2.5 py-0.5 rounded-md self-start">
             Emergency Medical & PF Trust Pool
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase">Customer Trust Score</span>
-            <Award className="w-4 h-4 text-amber-500" />
+            <span className="text-xs font-bold uppercase tracking-wide">Customer Trust Score</span>
+            <Award className="w-4 h-4 text-amber-500 shrink-0" />
           </div>
           <p className="text-2xl font-black text-slate-900">{stats.customerTrustScore} / 5.0</p>
-          <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded">
+          <span className="text-[11px] text-amber-700 font-bold bg-amber-50 px-2.5 py-0.5 rounded-md self-start">
             Based on {stats.totalReviews.toLocaleString()} Reviews
           </span>
         </div>

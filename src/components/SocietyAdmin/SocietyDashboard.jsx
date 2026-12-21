@@ -136,7 +136,7 @@ export const SocietyDashboard = () => {
         <div className="p-6 bg-gradient-to-r from-rose-50 via-red-50 to-rose-100 border-2 border-rose-500 rounded-3xl shadow-lg space-y-4 animate-fadeIn">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-rose-300 pb-3">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-rose-600 text-white rounded-2xl shadow-md animate-ping">
+              <div className="p-3 bg-rose-600 text-white rounded-2xl shadow-md animate-pulse shrink-0">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div>
@@ -195,13 +195,13 @@ export const SocietyDashboard = () => {
           </div>
         </div>
       ) : (
-        <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
+        <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2.5 text-emerald-950 font-bold">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Suraksha Bandhu Vigilance Desk: <strong>All Member Workers Safe on Site</strong> • 0 Active Distress Signals • 1.5km Rapid Mesh Standing By</span>
+            <span>Suraksha Bandhu Vigilance Desk: <strong>All Member Workers Safe</strong> • 0 Active Distress Signals</span>
           </div>
-          <span className="hidden sm:inline text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
-            Active Protection Active
+          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300 shrink-0">
+            Active Protection
           </span>
         </div>
       )}
@@ -239,9 +239,9 @@ export const SocietyDashboard = () => {
                   key={applicant.id}
                   className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3"
                 >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h4 className="font-bold text-slate-900 text-sm">{applicant.name}</h4>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold border border-emerald-300">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -251,7 +251,7 @@ export const SocietyDashboard = () => {
                     <span className="text-xs font-semibold text-teal-700 capitalize">{applicant.category}</span>
                     <p className="text-xs text-slate-500 mt-0.5">Experience: {applicant.experience} • Aadhaar: {applicant.aadhaar}</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">
+                  <span className="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100 shrink-0">
                     {applicant.appliedLevel || 'NCCT Level 2'}
                   </span>
                 </div>
@@ -371,7 +371,7 @@ export const SocietyDashboard = () => {
 
         {/* Equipment Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
+          <table className="w-full min-w-[700px] text-xs text-left border-collapse">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
               <tr>
                 <th className="py-3 px-4">Equipment & Model</th>
@@ -411,10 +411,10 @@ export const SocietyDashboard = () => {
       </div>
 
       {/* Sahakari Sabha & Nyaya Pramaan Quick Access */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
         <button
           onClick={() => setIsSabhaOpen(true)}
-          className="bg-gradient-to-r from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-2xl p-6 text-left hover:shadow-lg hover:border-purple-400 transition-all group"
+          className="h-full flex flex-col justify-between bg-gradient-to-r from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-2xl p-6 text-left hover:shadow-lg hover:border-purple-400 transition-all group"
         >
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center">
@@ -432,7 +432,7 @@ export const SocietyDashboard = () => {
 
         <button
           onClick={() => setIsNyayaOpen(true)}
-          className="bg-gradient-to-r from-teal-50 to-cyan-50 border-2 border-teal-200 rounded-2xl p-6 text-left hover:shadow-lg hover:border-teal-400 transition-all group"
+          className="h-full flex flex-col justify-between bg-gradient-to-r from-teal-50 to-cyan-50 border-2 border-teal-200 rounded-2xl p-6 text-left hover:shadow-lg hover:border-teal-400 transition-all group"
         >
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-teal-100 flex items-center justify-center">
