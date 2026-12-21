@@ -1,3 +1,4 @@
+import { PORT, JWT_SECRET, IS_PROD, CORS_ORIGINS, ADMIN_RESET_KEY } from './config.js';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -19,7 +20,6 @@ const __dirname = path.dirname(__filename);
 const distPath = path.join(__dirname, '..', 'dist');
 
 const app = express();
-const PORT = process.env.PORT || 5050;
 
 const escapeHtml = (str) =>
   String(str ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -30,10 +30,7 @@ const escapeHtml = (str) =>
     "'": '&#39;'
   }[ch]));
 
-const SESSION_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
-if (!process.env.JWT_SECRET) {
-  console.warn('[Security] JWT_SECRET not set; using ephemeral CSPRNG secret for this session.');
-}
+const SESSION_SECRET = JWT_SECRET;
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const safeJsonParse = (raw, fallback = []) => {
@@ -1952,9 +1949,12 @@ if (fs.existsSync(distPath)) {
 }
 
 initDB()
-  .catch((err) => console.error('Failed to initialize database:', err))
-  .finally(() => {
+  .then(() => {
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`SahakarSeva Express API Server is running on http://0.0.0.0:${PORT}`);
     });
+  })
+  .catch((err) => {
+    console.error('FATAL: Failed to initialize database:', err);
+    process.exit(1);
   });
