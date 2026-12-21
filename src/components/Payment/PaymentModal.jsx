@@ -5,19 +5,34 @@ import { Modal } from '../Common/Modal';
 import { ShieldCheck, QrCode, CreditCard, Building, ArrowRight, HeartHandshake, CheckCircle2, Camera, ThumbsUp, Sparkles, Check, AlertCircle, Heart } from 'lucide-react';
 import { translateCategory, translateWorkerName } from '../../utils/translateHelpers';
 
+function loadRazorpayScript() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export const PaymentModal = () => {
   const {
     paymentModalOpen,
     setPaymentModalOpen,
     selectedBooking,
-    completePayment,
-    setRatingModalOpen,
+    createPaymentOrder,
+    verifyPayment,
+    addNotification,
     setRatingBooking
   } = useApp();
   const { t, lang } = useLanguage();
 
   const [paymentMethod, setPaymentMethod] = useState('upi_qr');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [payError, setPayError] = useState('');
 
   if (!selectedBooking) return null;
 
@@ -27,17 +42,70 @@ export const PaymentModal = () => {
 
   const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=upi://pay?pa=sahakar.coop@upi%26pn=SahakarSeva+Labor+Cooperative%26am=${selectedBooking.totalAmount}%26tn=Booking_${selectedBooking.id}%26cu=INR`;
 
-  const handlePay = (e) => {
+  const handlePay = async (e) => {
     e.preventDefault();
-    if (!isWorkApproved) return;
+    if (!isWorkApproved || isProcessing) return;
 
+    setPayError('');
     setIsProcessing(true);
-    setTimeout(() => {
+    try {
+      const orderRes = await createPaymentOrder(selectedBooking.id);
+      if (!orderRes?.success || !orderRes.order) {
+        throw new Error(orderRes?.error || 'Could not create payment order.');
+      }
+
+      if (orderRes.provider === 'demo') {
+        const res = await verifyPayment({
+          bookingId: selectedBooking.id,
+          orderId: orderRes.order.id,
+          paymentId: `pay_demo_${Date.now()}`,
+          signature: orderRes.order.demoSignature
+        });
+        if (res?.success) {
+          setRatingBooking(res.booking || selectedBooking);
+        }
+        return;
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay Checkout. Check your connection and retry.');
+      }
+
+      await new Promise((resolve, reject) => {
+        const rzp = new window.Razorpay({
+          key: orderRes.keyId,
+          amount: orderRes.order.amount,
+          currency: orderRes.order.currency || 'INR',
+          name: 'SahakarSeva Cooperative',
+          description: `Booking #${selectedBooking.id}`,
+          order_id: orderRes.order.id,
+          handler: async (response) => {
+            try {
+              const res = await verifyPayment({
+                bookingId: selectedBooking.id,
+                orderId: response.razorpay_order_id,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature
+              });
+              if (res?.success) setRatingBooking(res.booking || selectedBooking);
+              resolve(res);
+            } catch (verifyErr) {
+              reject(verifyErr);
+            }
+          },
+          modal: {
+            ondismiss: () => reject(new Error('Payment cancelled. Booking remains unpaid.'))
+          },
+          theme: { color: '#0d9488' }
+        });
+        rzp.open();
+      });
+    } catch (err) {
+      setPayError(err?.message || 'Payment failed. Booking remains unpaid.');
+    } finally {
       setIsProcessing(false);
-      // completePayment opens InvoiceModal; store ratingBooking so rating can follow after invoice
-      setRatingBooking(selectedBooking);
-      completePayment(selectedBooking.id);
-    }, 1500);
+    }
   };
 
   return (
@@ -49,6 +117,12 @@ export const PaymentModal = () => {
       <div className="space-y-5 font-sans text-slate-800">
         
         {/* STEP 1: WORK COMPLETION PHOTO PROOF INSPECTION */}
+        {payError && (
+          <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-800">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{payError}</span>
+          </div>
+        )}
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-extrabold text-xs text-slate-900 uppercase tracking-wider flex items-center gap-1.5">

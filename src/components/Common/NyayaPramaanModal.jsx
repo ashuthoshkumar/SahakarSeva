@@ -1,28 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link2, Shield, CheckCircle2, Hash, Clock, ChevronDown, ChevronUp, Copy, Search } from 'lucide-react';
 
-const API = '/api';
-const RENDER_BACKEND_URL = 'https://sahakar-seva-api-h1zm.onrender.com/api';
-
-const fetchWithTimeout = async (url, options = {}, timeoutMs = 4000) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-};
+import { api } from '../../lib/api';
 
 const safeFetch = async (endpoint) => {
-  const urls = [`${API}${endpoint}`, `${RENDER_BACKEND_URL}${endpoint}`, `http://localhost:5050/api${endpoint}`];
-  for (const url of urls) {
-    try {
-      const res = await fetchWithTimeout(url);
-      if (res.ok) return await res.json();
-    } catch (e) {}
+  try {
+    return await api.get(endpoint, { skipAuth: true });
+  } catch {
+    return { success: false };
   }
-  return { success: false };
 };
 
 export const NyayaPramaanModal = ({ isOpen, onClose }) => {

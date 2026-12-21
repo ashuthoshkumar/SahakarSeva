@@ -67,8 +67,10 @@ export const DigiLockerKycModal = ({ isOpen, onClose, aadhaarNo, workerName, onV
       e.preventDefault();
       e.stopPropagation();
     }
-    setOtp('123456');
-    setError('');
+    if (import.meta.env.VITE_DEMO_MODE === 'true') {
+      setOtp('123456');
+      setError('');
+    }
   };
 
   return (
@@ -116,6 +118,9 @@ export const DigiLockerKycModal = ({ isOpen, onClose, aadhaarNo, workerName, onV
 
         {/* Modal Content */}
         <div className="p-6 space-y-5">
+          <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold text-center">
+            DEMO MODE — not a real Aadhaar check
+          </div>
           {step === 'otp' && (
             <div className="space-y-4">
               <div className="p-3.5 bg-blue-50/80 rounded-2xl border border-blue-100 flex items-center gap-3">

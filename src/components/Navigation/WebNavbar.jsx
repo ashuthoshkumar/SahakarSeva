@@ -143,24 +143,8 @@ export const WebNavbar = ({ activeTab, setActiveTab }) => {
               </button>
             )}
 
-            {/* User Profile / Auth Button */}
-            {!isAuthenticated ? (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => openAuthModal('login')}
-                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl border border-slate-700 transition-all flex items-center gap-1.5"
-                >
-                  <Lock className="w-3.5 h-3.5 text-slate-300" />
-                  <span>{t('signIn')}</span>
-                </button>
-                <button
-                  onClick={() => openAuthModal('register_customer')}
-                  className="hidden md:flex px-4 py-2 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-black text-xs rounded-xl shadow-md shadow-teal-500/20 transition-all items-center gap-1.5"
-                >
-                  <span>{t('getStarted')}</span>
-                </button>
-              </div>
-            ) : (
+            {/* User Profile (shown when signed in) */}
+            {isAuthenticated && (
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleTabClick('account')}
@@ -282,23 +266,6 @@ export const WebNavbar = ({ activeTab, setActiveTab }) => {
               </button>
             )}
 
-            {!isAuthenticated && (
-              <>
-                <button
-                  onClick={() => { openAuthModal('login'); setMobileMenuOpen(false); }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left text-slate-300 hover:bg-slate-900 transition-colors"
-                >
-                  <Lock className="w-4 h-4 text-teal-400" />
-                  <span>{t('signIn')}</span>
-                </button>
-                <button
-                  onClick={() => { openAuthModal('register_customer'); setMobileMenuOpen(false); }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-left text-teal-300 hover:bg-slate-900 transition-colors"
-                >
-                  <span>{t('getStarted')}</span>
-                </button>
-              </>
-            )}
           </div>
 
           <div className="pt-2 flex items-center justify-between text-xs text-slate-400">

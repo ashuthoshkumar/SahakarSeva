@@ -5,7 +5,7 @@ import {
   Share2, ShieldCheck, HeartHandshake, Eye, AlertOctagon, HelpCircle
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
+import { api } from '../../lib/api';
 
 export const EMERGENCY_TYPES = [
   {
@@ -99,21 +99,25 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
   const oscillatorRef = useRef(null);
   const sirenTimerRef = useRef(null);
 
-  // Load existing active SOS from localStorage
+  // Load existing active SOS from server API
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sahakar_active_sos');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.active) {
+    let active = true;
+    const loadActive = async () => {
+      try {
+        const data = await api.get('/sos/active', { retry: 0 });
+        if (active && data?.success && Array.isArray(data.alerts) && data.alerts.length > 0) {
+          const alert = data.alerts[0];
           setSosActive(true);
-          setSelectedIncident(parsed.incidentId || 'harassment');
-          setDispatchedTime(parsed.dispatchedAt || new Date().toLocaleTimeString());
-          if (parsed.alertId) setActiveAlertId(parsed.alertId);
-          if (parsed.peers && parsed.peers.length > 0) setResponderPeers(parsed.peers);
+          setSelectedIncident(alert.incidentType || 'harassment');
+          setDispatchedTime(alert.dispatchedAt || new Date().toLocaleTimeString());
+          if (alert.id) setActiveAlertId(alert.id);
         }
+      } catch {
+        // ignore
       }
-    } catch (e) {}
+    };
+    loadActive();
+    return () => { active = false; };
   }, []);
 
   // Web Audio API Siren Generator
@@ -181,58 +185,29 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
 
   const triggerSOSNow = async () => {
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    setSosActive(true);
-    setDispatchedTime(timeStr);
-    setIsAudioRecording(true);
-    startSiren();
-
-    let newAlertId = 'SOS-' + Date.now().toString().slice(-6);
-    let activePeers = responderPeers;
-
+    setStandDownError('');
     try {
-      const res = await fetch(buildApiUrl('/emergency/sos'), {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          workerId: worker?.workerId || worker?.id || 'wrk_default',
-          workerName: worker?.name || 'Worker',
-          workerPhone: worker?.phone || '+91 97013 92418',
-          incidentType: selectedIncident,
-          location: activeJob?.address || 'Site: Connaught Place, New Delhi',
-          lat: worker?.lat || 28.6139,
-          lng: worker?.lng || 77.2090
-        })
+      const data = await api.post('/sos', {
+        incidentType: selectedIncident,
+        location: activeJob?.address || 'Site: Connaught Place, New Delhi',
+        lat: worker?.lat || 28.6139,
+        lng: worker?.lng || 77.2090
       });
-      const data = await res.json();
-      if (data.success) {
-        if (data.alertId) newAlertId = data.alertId;
-        if (data.peers && data.peers.length > 0) {
-          activePeers = data.peers;
-          setResponderPeers(data.peers);
-        }
+      if (!data?.success) {
+        setStandDownError(data?.error || 'Could not dispatch SOS alert.');
+        return;
       }
-    } catch (e) {
-      console.warn('Offline emergency dispatch recorded');
+      setSosActive(true);
+      setDispatchedTime(timeStr);
+      setIsAudioRecording(true);
+      startSiren();
+      setActiveAlertId(data.alert?.id || data.alertId || null);
+      if (Array.isArray(data.peers) && data.peers.length > 0) {
+        setResponderPeers(data.peers);
+      }
+    } catch (err) {
+      setStandDownError(err?.message || 'Could not dispatch SOS alert. Please call 112 directly.');
     }
-
-    setActiveAlertId(newAlertId);
-
-    const sosPayload = {
-      active: true,
-      alertId: newAlertId,
-      workerId: worker?.workerId || worker?.id || 'wrk_current',
-      workerName: worker?.name || 'Worker',
-      workerPhone: worker?.phone || '+91 97013 92418',
-      societyId: worker?.societyId || 'soc_delhi_1',
-      incidentId: selectedIncident,
-      dispatchedAt: timeStr,
-      location: activeJob?.address || 'Site: Flat 402, Royal Palms, Connaught Place, New Delhi',
-      jobId: activeJob?.id || 'job_live_01',
-      peers: activePeers,
-      status: 'RESPONDING'
-    };
-
-    localStorage.setItem('sahakar_active_sos', JSON.stringify(sosPayload));
   };
 
   const toggleSirenMute = () => {
@@ -245,28 +220,31 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
     }
   };
 
-  const handleStandDown = () => {
-    if (standDownPin !== '1234' && standDownPin !== '0000') {
-      setStandDownError('Invalid PIN. Use 1234 to stand-down safely.');
+  const handleStandDown = async () => {
+    if (!standDownPin || standDownPin.length < 4) {
+      setStandDownError('Enter your personal SOS stand-down PIN.');
       return;
     }
-
-    if (activeAlertId) {
-      fetch(buildApiUrl('/emergency/standdown'), {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ alertId: activeAlertId })
-      }).catch(() => {});
+    if (!activeAlertId) {
+      setStandDownError('No active alert ID found.');
+      return;
     }
-
-    stopSiren();
-    setSosActive(false);
-    setIsAudioRecording(false);
-    setShowStandDownInput(false);
-    setStandDownPin('');
-    setStandDownError('');
-    setActiveAlertId(null);
-    localStorage.removeItem('sahakar_active_sos');
+    try {
+      const data = await api.post(`/sos/${activeAlertId}/resolve`, { pin: standDownPin });
+      if (!data?.success) {
+        setStandDownError(data?.error || 'Invalid SOS stand-down PIN.');
+        return;
+      }
+      stopSiren();
+      setSosActive(false);
+      setIsAudioRecording(false);
+      setShowStandDownInput(false);
+      setStandDownPin('');
+      setStandDownError('');
+      setActiveAlertId(null);
+    } catch (err) {
+      setStandDownError(err?.message || 'Invalid SOS stand-down PIN.');
+    }
   };
 
   if (!isOpen) return null;

@@ -1,0 +1,252 @@
+openapi: 3.0.3
+info:
+  title: SahakarSeva API
+  version: 2.0.0
+  description: >
+    Cooperative labour marketplace API with HS256 JWT + hashed refresh sessions,
+    role-based and ownership-based authorization, server-side booking state machine,
+    Razorpay-verified payments (or labelled dev demo provider), append-only SHA-256
+    wage ledger (Nyaya Pramaan), SSE-backed SOS alerts, and Sahakari Sabha voting.
+servers:
+  - url: http://localhost:5050/api
+    description: Local development
+  - url: https://sahakar-seva-api-h1zm.onrender.com/api
+    description: Production (Render)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+        requestId:
+          type: string
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: Service healthy
+  /auth/register:
+    post:
+      summary: Register a customer or worker (new workers start Pending Verification)
+      security: []
+      responses:
+        '201': { description: Account created }
+        '400': { description: Validation error }
+        '409': { description: Duplicate phone, email, or Aadhaar }
+  /auth/login:
+    post:
+      summary: Authenticate with phone/email and password
+      security: []
+      responses:
+        '200': { description: Access + refresh tokens returned }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      summary: Rotate access token using a refresh token
+      security: []
+      responses:
+        '200': { description: New access token }
+        '401': { description: Invalid or revoked refresh token }
+  /auth/logout:
+    post:
+      summary: Revoke refresh token session
+      responses:
+        '200': { description: Logged out }
+  /auth/me:
+    get:
+      summary: Current authenticated user profile
+      responses:
+        '200': { description: User object }
+        '401': { description: Unauthorized }
+  /auth/request-otp:
+    post:
+      summary: Request a 6-digit OTP via SMS provider
+      security: []
+      responses:
+        '200': { description: OTP dispatched (dev console in non-prod) }
+        '501': { description: No SMS provider configured in production }
+  /auth/verify-otp:
+    post:
+      summary: Verify a 6-digit OTP challenge
+      security: []
+      responses:
+        '200': { description: OTP verified }
+        '400': { description: Invalid or expired OTP }
+  /auth/sos-pin:
+    post:
+      summary: Set or update personal hashed SOS stand-down PIN
+      responses:
+        '200': { description: PIN saved }
+  /workers:
+    get:
+      summary: List public worker profiles (allowlisted fields, no phone/Aadhaar)
+      security: []
+      responses:
+        '200': { description: Array of workers }
+  /workers/{id}:
+    get:
+      summary: Get single public worker profile
+      security: []
+      responses:
+        '200': { description: Worker object }
+        '404': { description: Not found }
+  /workers/{id}/duty:
+    patch:
+      summary: Toggle worker duty status (owner or society/global admin)
+      responses:
+        '200': { description: Updated }
+        '403': { description: Forbidden }
+  /workers/{id}/approve:
+    post:
+      summary: Approve worker KYC (society-scoped or global admin)
+      responses:
+        '200': { description: Approved }
+        '403': { description: Forbidden }
+  /bookings:
+    get:
+      summary: List bookings scoped to authenticated user role
+      responses:
+        '200': { description: Array of bookings }
+    post:
+      summary: Create a booking (server derives customer identity and integer-paise pricing)
+      responses:
+        '201': { description: Booking created }
+        '400': { description: Validation error or below wage floor }
+  /bookings/open:
+    get:
+      summary: List unassigned Pending bookings for worker category (masked address, no phone)
+      responses:
+        '200': { description: Open bookings }
+  /bookings/{id}/accept:
+    post:
+      summary: Accept a pending booking (assigned worker or matching category claiming open job)
+      responses:
+        '200': { description: Accepted }
+        '403': { description: Wrong actor }
+        '409': { description: Invalid state transition }
+  /bookings/{id}/photo:
+    post:
+      summary: Upload completion proof photo (assigned worker, up to 8 MB JSON)
+      responses:
+        '200': { description: Photo saved }
+  /bookings/{id}/approve:
+    post:
+      summary: Approve completed work (booking customer only)
+      responses:
+        '200': { description: Approved - Ready for Payment }
+  /bookings/{id}/redo:
+    post:
+      summary: Request rework (booking customer only)
+      responses:
+        '200': { description: Redo Requested }
+  /bookings/{id}/cancel:
+    post:
+      summary: Cancel Pending or Accepted booking (customer or assigned worker)
+      responses:
+        '200': { description: Cancelled }
+  /bookings/{id}/payment-order:
+    post:
+      summary: Create Razorpay or dev demo payment order for server-computed total
+      responses:
+        '200': { description: Payment order details }
+  /bookings/{id}/rating:
+    post:
+      summary: Rate a Paid booking once (1-5 stars + optional comment)
+      responses:
+        '201': { description: Rating recorded and worker average updated }
+        '409': { description: Already rated or not paid }
+  /payments/verify:
+    post:
+      summary: Verify HMAC payment signature and atomically mark booking Confirmed & Paid
+      responses:
+        '200': { description: Payment verified and ledger appended }
+        '400': { description: Invalid signature }
+  /payments/webhook:
+    post:
+      summary: Idempotent Razorpay webhook endpoint (HMAC verified against raw body)
+      security: []
+      responses:
+        '200': { description: Processed }
+  /sos:
+    post:
+      summary: Create a new Suraksha Bandhu SOS alert (broadcast via SSE)
+      responses:
+        '201': { description: Alert created }
+  /sos/active:
+    get:
+      summary: List active SOS alerts scoped to owner or society/global admin
+      responses:
+        '200': { description: Active alerts }
+  /sos/stream:
+    get:
+      summary: Server-Sent Events stream for real-time SOS alerts
+      responses:
+        '200': { description: SSE event stream }
+  /sos/{id}/resolve:
+    post:
+      summary: Resolve SOS alert (owner with personal PIN, or society/global admin)
+      responses:
+        '200': { description: Resolved }
+        '403': { description: Wrong actor or invalid PIN }
+  /sabha/proposals:
+    get:
+      summary: List Sahakari Sabha proposals with caller's own vote
+      responses:
+        '200': { description: Proposals }
+    post:
+      summary: Create a society-scoped governance proposal
+      responses:
+        '201': { description: Proposal created }
+  /sabha/vote:
+    post:
+      summary: Cast a vote on an ACTIVE proposal (verified workers and society admins only)
+      responses:
+        '200': { description: Vote recorded }
+        '403': { description: Not eligible to vote }
+        '409': { description: Proposal closed or duplicate vote }
+  /nyaya/chain:
+    get:
+      summary: Read and re-verify entire append-only SHA-256 wage ledger
+      security: []
+      responses:
+        '200': { description: Chain rows + valid boolean + firstBrokenIndex }
+  /nyaya/verify/{bookingId}:
+    get:
+      summary: Verify inclusion proof for a paid booking
+      security: []
+      responses:
+        '200': { description: Stored hash, neighbor hashes, and validity }
+  /complaints:
+    get:
+      summary: List complaints scoped to user/society
+      responses:
+        '200': { description: Complaints list }
+    post:
+      summary: File a complaint
+      responses:
+        '201': { description: Complaint recorded }
+  /complaints/{id}/resolve:
+    post:
+      summary: Update status and response for a complaint (admin only)
+      responses:
+        '200': { description: Updated }
+  /ai/forecast:
+    get:
+      summary: Heuristic demand estimate (demo)
+      security: []
+      responses:
+        '200': { description: Forecast series }

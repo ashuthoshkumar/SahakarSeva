@@ -13,6 +13,16 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('SahakarSeva ErrorBoundary caught an error:', error, errorInfo);
+    if (typeof window !== 'undefined' && typeof window.__SAHAKAR_ERROR_REPORTER__ === 'function') {
+      try {
+        window.__SAHAKAR_ERROR_REPORTER__(error, {
+          componentStack: errorInfo?.componentStack,
+          sentryConfigured: Boolean(import.meta.env?.VITE_SENTRY_DSN)
+        });
+      } catch {
+        // never throw inside error boundary
+      }
+    }
   }
 
   handleReload = () => {

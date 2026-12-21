@@ -1,75 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../lib/api';
 import {
   AlertTriangle, CheckCircle2, Clock, Search, ShieldAlert,
   MessageSquare, Filter, ArrowUpRight, UserCheck, X
 } from 'lucide-react';
-
-const STORAGE_KEY = 'sahakar_admin_complaints_v1';
-
-const SEED_COMPLAINTS = [
-  {
-    id: 'CMP-2026-101',
-    bookingId: 'BK-2026-402',
-    category: 'Work Quality',
-    priority: 'High',
-    status: 'Open',
-    raisedBy: 'Customer',
-    reporterName: 'Anjali Verma',
-    reporterPhone: '+91 98111 44552',
-    workerName: 'Rajesh Sharma',
-    societyName: 'Delhi NCR Shramik Sahakari Samiti Ltd.',
-    summary: 'MCB tripped again 2 hours after switchboard repair. Requesting Suraksha Kavach free rework.',
-    createdAt: '2026-12-18 14:20',
-    resolutionNote: ''
-  },
-  {
-    id: 'CMP-2026-102',
-    bookingId: 'BK-2026-389',
-    category: 'Payment / Escrow',
-    priority: 'Medium',
-    status: 'In Review',
-    raisedBy: 'Worker',
-    reporterName: 'Mohammed Arif',
-    reporterPhone: '+91 98711 55678',
-    workerName: 'Mohammed Arif',
-    societyName: 'Delhi NCR Shramik Sahakari Samiti Ltd.',
-    summary: 'Completion photo uploaded 18 hours ago; customer has not yet approved escrow release.',
-    createdAt: '2026-12-17 19:05',
-    resolutionNote: 'Society coordinator sent reminder SMS to customer.'
-  },
-  {
-    id: 'CMP-2026-103',
-    bookingId: 'BK-2026-355',
-    category: 'Safety / Conduct',
-    priority: 'Critical',
-    status: 'Escalated',
-    raisedBy: 'Worker',
-    reporterName: 'Sunita Devi',
-    reporterPhone: '+91 98334 55667',
-    workerName: 'Sunita Devi',
-    societyName: 'Delhi NCR Shramik Sahakari Samiti Ltd.',
-    summary: 'Customer insisted on unscheduled exterior window cleaning without safety harness.',
-    createdAt: '2026-12-16 11:40',
-    resolutionNote: 'Escalated to Society Vigilance Officer; job paused safely.'
-  },
-  {
-    id: 'CMP-2026-104',
-    bookingId: 'BK-2026-312',
-    category: 'Billing / Wage Floor',
-    priority: 'Low',
-    status: 'Resolved',
-    raisedBy: 'Customer',
-    reporterName: 'Rohit Kulkarni',
-    reporterPhone: '+91 98220 33119',
-    workerName: 'Harpreet Singh',
-    societyName: 'Delhi NCR Shramik Sahakari Samiti Ltd.',
-    summary: 'Clarification requested on the 5% Cooperative Welfare & 2% Ayushman fee breakdown.',
-    createdAt: '2026-12-14 09:30',
-    resolutionNote: 'Shared Nyaya Pramaan ledger link & itemized invoice; customer satisfied.'
-  }
-];
 
 const STATUS_STYLES = {
   Open: 'bg-amber-100 text-amber-800 border-amber-200',
@@ -89,24 +25,25 @@ export const ComplaintsView = () => {
   const { addNotification } = useApp();
   const { user } = useAuth();
 
-  const [complaints, setComplaints] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return SEED_COMPLAINTS;
-  });
-
+  const [complaints, setComplaints] = useState([]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
-    } catch {}
-  }, [complaints]);
+    let active = true;
+    api.get('/complaints')
+      .then((res) => {
+        if (active && res?.success && Array.isArray(res.complaints)) {
+          setComplaints(res.complaints);
+        }
+      })
+      .catch(() => {
+        if (active) setComplaints([]);
+      });
+    return () => { active = false; };
+  }, []);
 
   const counts = useMemo(() => ({
     total: complaints.length,
@@ -131,23 +68,35 @@ export const ComplaintsView = () => {
     });
   }, [complaints, statusFilter, search]);
 
-  const updateStatus = (id, nextStatus, note) => {
-    setComplaints(prev =>
-      prev.map(c =>
-        c.id === id
-          ? {
-              ...c,
-              status: nextStatus,
-              resolutionNote: note !== undefined ? note : c.resolutionNote,
-              resolvedBy: nextStatus === 'Resolved' ? (user?.name || 'Admin') : c.resolvedBy,
-              updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16)
-            }
-          : c
-      )
-    );
-    addNotification(`Dispute ${id} marked as ${nextStatus}.`, 'success');
-    setSelected(null);
-    setNoteDraft('');
+  const updateStatus = async (id, nextStatus, note) => {
+    try {
+      const res = await api.post(`/complaints/${id}/resolve`, {
+        status: nextStatus,
+        response: note || ''
+      });
+      if (res?.success) {
+        setComplaints(prev =>
+          prev.map(c =>
+            c.id === id
+              ? {
+                  ...c,
+                  status: nextStatus,
+                  resolutionNote: note !== undefined ? note : c.resolutionNote,
+                  resolvedBy: nextStatus === 'Resolved' ? (user?.name || 'Admin') : c.resolvedBy,
+                  updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16)
+                }
+              : c
+          )
+        );
+        addNotification(`Dispute ${id} marked as ${nextStatus}.`, 'success');
+        setSelected(null);
+        setNoteDraft('');
+      } else {
+        addNotification(res?.error || 'Could not update dispute status.', 'error');
+      }
+    } catch (err) {
+      addNotification(err?.message || 'Could not update dispute status.', 'error');
+    }
   };
 
   return (

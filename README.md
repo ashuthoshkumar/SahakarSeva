@@ -21,8 +21,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![Bhashini](https://img.shields.io/badge/Bhashini-MeitY%20AI-FF9900?style=flat-square)](https://bhashini.gov.in/)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?style=flat-square)](https://web.dev/progressive-web-apps/)
-[![Security](https://img.shields.io/badge/Auth-Bcrypt%20Salted-success?style=flat-square)]()
-[![Build](https://img.shields.io/badge/Build-Passing-brightgreen?style=flat-square)]()
+[![Security](https://img.shields.io/badge/Auth-JWT%20%2B%20Bcrypt-success?style=flat-square)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
 <br/>
@@ -39,8 +38,20 @@
 
 ---
 
+## 🔐 Security, Demo Mode & Payment Model
+
+- **API Specification**: See [`server/openapi.yaml`](server/openapi.yaml).
+- **Environment Variables**: Copy `.env.example` to `.env`. Required in production: `JWT_SECRET` (>= 32 chars), `DB_PATH` (e.g. `/var/data/sahakar_seva.db` on a persistent disk), `CORS_ORIGINS`, and `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` (or dev demo provider when `NODE_ENV !== 'production'`).
+- **Demo Data**: Controlled by `SEED_DEMO_DATA` (defaults to `false` in production, `true` in development/test). Frontend demo buttons and DigiLocker OTP autofill are shown only when `VITE_DEMO_MODE=true`. In production, create admin accounts with `npm run create-admin`.
+- **Payment Model (Integer Paise)**: Customer pays `baseWage + 5% welfare + 2% Ayushman insurance + 3% platform operations = 110% of baseWage`. Workers receive **100% of `baseWage`** (~90.9% of the total invoice). All monetary values are stored and verified server-side as integer paise.
+- **SQLite Backups**: On Render, mount a persistent disk at `/var/data` (`DB_PATH=/var/data/sahakar_seva.db`) and schedule periodic snapshots via `sqlite3 "$DB_PATH" ".backup '/var/data/backup-$(date +%F).db'"`.
+- **Honest Demo Features**: Demand forecasting is clearly labelled as **Heuristic demand estimate (demo)**, and DigiLocker Aadhaar verification displays a **DEMO MODE — not a real Aadhaar check** banner.
+
+---
+
 ## 📋 Table of Contents
 
+- [Security, Demo Mode & Payment Model](#-security-demo-mode--payment-model)
 - [About the Project](#-about-the-project)
 - [Problem Statement](#-problem-statement)
 - [Key Innovations (Our Differentiators)](#-key-innovations-our-differentiators)
