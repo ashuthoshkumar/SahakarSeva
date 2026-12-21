@@ -1,34 +1,8 @@
 // ===================================================================
 // SahakarSeva - Bhashini AI Services (MeitY / Digital India)
 // Official National Language Translation Mission Integration
+// .env is loaded centrally once in server/config.js
 // ===================================================================
-
-import fs from 'fs';
-import path from 'path';
-
-// Attempt to load .env if process.loadEnvFile is available
-try {
-  if (typeof process.loadEnvFile === 'function') {
-    process.loadEnvFile();
-  } else {
-    const envPath = path.resolve(process.cwd(), '.env');
-    if (fs.existsSync(envPath)) {
-      const content = fs.readFileSync(envPath, 'utf8');
-      content.split('\n').forEach(line => {
-        const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
-        if (match && !match[1].startsWith('#')) {
-          const key = match[1].trim();
-          let value = (match[2] || '').trim();
-          if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
-          if (value.startsWith("'") && value.endsWith("'")) value = value.slice(1, -1);
-          if (!process.env[key]) process.env[key] = value;
-        }
-      });
-    }
-  }
-} catch (e) {
-  console.warn('[Bhashini] Notice: .env file loading skipped:', e.message);
-}
 
 const BHASHINI_PIPELINE_URL = 'https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline';
 const DEFAULT_PIPELINE_ID = process.env.BHASHINI_PIPELINE_ID || '64392f96daac500b55c543d7';
