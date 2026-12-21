@@ -16,7 +16,8 @@ export default [
         clearTimeout: 'readonly',
         setInterval: 'readonly',
         clearInterval: 'readonly',
-        fetch: 'readonly'
+        fetch: 'readonly',
+        AbortController: 'readonly'
       }
     },
     rules: {

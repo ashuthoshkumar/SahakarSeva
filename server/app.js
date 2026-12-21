@@ -129,7 +129,6 @@ export function createApp() {
   }
 
   // Global error handler — never leaks internal err.message in production
-  // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, _next) => {
     const requestId = req.id || crypto.randomUUID();
     logger.error({ err, requestId, path: req.originalUrl, method: req.method }, 'Unhandled server error');
