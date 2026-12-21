@@ -69,22 +69,28 @@ export const WorkerDashboard = () => {
   const [isNyayaOpen, setIsNyayaOpen] = useState(false);
   const fileInputRefs = useRef({});
 
-  // Monitor active SOS status
+  // Monitor active SOS status from API
   useEffect(() => {
-    const checkSos = () => {
+    let active = true;
+    const checkSos = async () => {
       try {
-        const saved = localStorage.getItem('sahakar_active_sos');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setActiveSosData(parsed.active ? parsed : null);
-        } else {
-          setActiveSosData(null);
+        const res = await fetch(buildApiUrl('/sos/active'), { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data?.success) {
+          const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+          setActiveSosData(alerts.length > 0 ? alerts[0] : null);
         }
-      } catch (e) {}
+      } catch {
+        // ignore transient network errors
+      }
     };
     checkSos();
-    const timer = setInterval(checkSos, 2500);
-    return () => clearInterval(timer);
+    const timer = setInterval(checkSos, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   // Cleanup speech synthesis on unmount
@@ -124,9 +130,9 @@ export const WorkerDashboard = () => {
   useEffect(() => {
     let isMounted = true;
     const refreshStats = async () => {
-      // 1. Try server API
+      // 1. Try server API (server derives worker from req.user)
       try {
-        const res = await fetch(buildApiUrl(`/worker/my-stats?userId=${encodeURIComponent(user?.id || '')}`), { headers: getAuthHeaders() });
+        const res = await fetch(buildApiUrl('/worker/my-stats'), { headers: getAuthHeaders() });
         if (res.ok) {
           const contentType = res.headers.get('content-type');
           if (contentType && contentType.includes('application/json')) {
@@ -137,17 +143,8 @@ export const WorkerDashboard = () => {
             }
           }
         }
-      } catch (err) {
-        try {
-          const res = await fetch(`http://localhost:5050/api/worker/my-stats?userId=${user?.id || ''}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && isMounted) {
-              setWorkerStats(prev => ({ ...prev, ...data }));
-              return;
-            }
-          }
-        } catch (e) {}
+      } catch {
+        // fallback below
       }
 
       // 2. Fallback to derived stats from active bookings

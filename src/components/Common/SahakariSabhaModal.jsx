@@ -1,40 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { getAuthHeaders } from '../../utils/cloudSync';
+import { api } from '../../lib/api';
 import { Vote, Plus, CheckCircle2, XCircle, Clock, Users, TrendingUp, Shield, Banknote, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 
-const API = '/api';
-const RENDER_BACKEND_URL = 'https://sahakar-seva-api-h1zm.onrender.com/api';
-
-const fetchWithTimeout = async (url, options = {}, timeoutMs = 4000) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
 const safeFetch = async (endpoint, options = {}) => {
-  const urls = [`${API}${endpoint}`, `http://localhost:5050/api${endpoint}`, `${RENDER_BACKEND_URL}${endpoint}`];
-  let lastErr = null;
-  for (const url of urls) {
-    try {
-      const res = await fetchWithTimeout(url, {
-        ...options,
-        headers: getAuthHeaders(options.headers || {})
-      });
-      const data = await res.json().catch(() => null);
-      if (res.ok) return data || { success: true };
-      if (data && (data.error || data.message)) {
-        return { success: false, error: data.error || data.message };
-      }
-    } catch (e) {
-      lastErr = e.message;
+  try {
+    const method = (options.method || 'GET').toUpperCase();
+    if (method === 'POST') {
+      const body = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
+      return await api.post(endpoint, body);
     }
+    return await api.get(endpoint);
+  } catch (err) {
+    return { success: false, error: err?.message || 'Network request failed' };
   }
-  return { success: false, error: lastErr || 'Network request failed' };
 };
 
 const CATEGORY_ICONS = {
@@ -64,11 +43,10 @@ export const SahakariSabhaModal = ({ isOpen, onClose }) => {
 
   const fetchProposals = useCallback(async () => {
     setLoading(true);
-    const query = user?.id ? `?voterId=${encodeURIComponent(user.id)}` : '';
-    const data = await safeFetch(`/sabha/proposals${query}`);
+    const data = await safeFetch('/sabha/proposals');
     if (data && data.success) setProposals(data.proposals || []);
     setLoading(false);
-  }, [user?.id]);
+  }, []);
 
   useEffect(() => {
     if (isOpen) fetchProposals();

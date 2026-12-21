@@ -1,29 +1,22 @@
 /* ═══════════════════════════════════════════════════════════════════════
    SahakarSeva — Progressive Web App Service Worker
-   Enables offline-first for workers on 2G/3G connections
+   - Network-first for navigations and index.html
+   - Cache-first only for hashed assets under /assets/
+   - Never caches /api responses
+   - Supports build-hash cache invalidation & update-available toast
    ═══════════════════════════════════════════════════════════════════════ */
 
-const CACHE_NAME = 'sahakar-seva-v3';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-];
+const BUILD_VERSION = '__SAHAKAR_BUILD_HASH__';
+const CACHE_NAME = `sahakar-seva-${BUILD_VERSION}`;
+const SHELL_ASSETS = ['/manifest.json'];
 
-// Install: cache essential shell
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {
-        // Silently fail if offline during install — shell will cache on first visit
-        console.log('[SW] Some static assets unavailable for pre-cache');
-      });
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
   );
-  self.skipWaiting();
+  // Do NOT force skipWaiting automatically so the app can prompt the user to reload.
 });
 
-// Activate: clean old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -33,40 +26,51 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: Network-first for API, Cache-first for assets
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const { request } = event;
+  if (request.method !== 'GET') return;
 
-  // Skip non-GET requests
-  if (event.request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // API requests: always go to network (avoid caching sensitive user/booking data)
-  if (url.pathname.startsWith('/api/')) {
+  // Never cache /api requests
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Network-first for navigations and index.html
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
     return;
   }
 
-  // Only cache same-origin static assets
-  if (url.origin !== self.location.origin) {
-    return;
+  // Cache-first only for hashed build assets under /assets/
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return res;
+        });
+      })
+    );
   }
-
-  // Static assets: Cache-first with network fallback
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        // Cache successful static asset responses
-        if (response.ok && (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.html') || url.pathname.endsWith('.json') || url.pathname.endsWith('.woff2') || url.pathname.endsWith('.svg'))) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => {
-        // Offline fallback for navigation requests
-        if (event.request.mode === 'navigate') {
-          return caches.match('/index.html');
-        }
-      });
-    })
-  );
 });

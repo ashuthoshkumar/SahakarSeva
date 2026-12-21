@@ -3,18 +3,7 @@
 // Connects to Bhashini API via backend proxy with browser speech fallback
 // ===================================================================
 
-import { getSavedBackendUrl } from '../utils/cloudSync';
-
-const getApiBase = () => {
-  return getSavedBackendUrl();
-};
-
-const fetchWithTimeout = (url, options = {}, timeoutMs = 2500) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...options, signal: controller.signal })
-    .finally(() => clearTimeout(timer));
-};
+import { api } from '../lib/api';
 
 /**
  * 1. Translate text between Indian languages and English
@@ -25,18 +14,9 @@ export async function bhashiniTranslate(text, sourceLang = 'en', targetLang = 'h
   }
 
   try {
-    const apiBase = getApiBase();
-    const res = await fetchWithTimeout(`${apiBase}/bhashini/translate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, sourceLang, targetLang })
-    }, 2500);
-
-    if (res.ok) {
-      const data = await res.json();
-      if (data.translatedText) {
-        return data.translatedText;
-      }
+    const data = await api.post('/bhashini/translate', { text, sourceLang, targetLang }, { timeoutMs: 2500, retry: 0 });
+    if (data?.translatedText) {
+      return data.translatedText;
     }
   } catch (err) {
     console.warn('[Bhashini Frontend] Translation fallback:', err.message);

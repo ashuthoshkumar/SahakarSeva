@@ -1,9 +1,25 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+function injectSwBuildHash() {
+  return {
+    name: 'inject-sw-build-hash',
+    closeBundle() {
+      const swPath = path.resolve(process.cwd(), 'dist', 'sw.js');
+      if (!fs.existsSync(swPath)) return;
+      const hash = crypto.createHash('sha256').update(String(Date.now())).digest('hex').slice(0, 10);
+      const content = fs.readFileSync(swPath, 'utf8').replace('__SAHAKAR_BUILD_HASH__', hash);
+      fs.writeFileSync(swPath, content, 'utf8');
+    }
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), injectSwBuildHash()],
   server: {
     port: 3000,
     host: true,
@@ -40,4 +56,3 @@ export default defineConfig({
     }
   }
 });
-

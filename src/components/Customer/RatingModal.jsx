@@ -6,7 +6,7 @@ import { Star, HeartHandshake, CheckCircle2, Award, ThumbsUp, Send } from 'lucid
 import { translateWorkerName, translateCategory } from '../../utils/translateHelpers';
 
 export const RatingModal = () => {
-  const { ratingModalOpen, setRatingModalOpen, ratingBooking, addNotification } = useApp();
+  const { ratingModalOpen, setRatingModalOpen, ratingBooking, submitRating } = useApp();
   const { t, lang } = useLanguage();
 
   const [rating, setRating] = useState(5);
@@ -28,16 +28,16 @@ export const RatingModal = () => {
 
   if (!ratingBooking) return null;
 
-  const handleRatingSubmit = (e) => {
+  const handleRatingSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    const res = await submitRating(ratingBooking.id, rating, reviewText);
+    setIsSubmitting(false);
+    if (res?.success) {
       setRatingModalOpen(false);
-      addNotification(`Rating & Feedback submitted for ${ratingBooking.workerName}! ⭐ ${rating}/5`, 'success');
       setReviewText('');
       setTipAmount(0);
-    }, 1000);
+    }
   };
 
   return (

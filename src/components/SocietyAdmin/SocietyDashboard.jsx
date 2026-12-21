@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { SahakariSabhaModal } from '../Common/SahakariSabhaModal';
 import { NyayaPramaanModal } from '../Common/NyayaPramaanModal';
+import { api } from '../../lib/api';
 import { buildApiUrl, getAuthHeaders } from '../../utils/cloudSync';
 
 export const SocietyDashboard = () => {
@@ -22,35 +23,66 @@ export const SocietyDashboard = () => {
   const [isSabhaOpen, setIsSabhaOpen] = useState(false);
   const [isNyayaOpen, setIsNyayaOpen] = useState(false);
 
-  // Monitor live Suraksha Bandhu SOS signals
+  // Monitor live Suraksha Bandhu SOS signals via SSE with 5s polling fallback
   useEffect(() => {
-    const checkSos = () => {
+    let active = true;
+    let pollTimer = null;
+    let es = null;
+
+    const fetchActiveSos = async () => {
       try {
-        const saved = localStorage.getItem('sahakar_active_sos');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setActiveSos(parsed.active ? parsed : null);
-        } else {
-          setActiveSos(null);
+        const data = await api.get('/sos/active', { retry: 0 });
+        if (active && data?.success) {
+          const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+          setActiveSos(alerts.length > 0 ? alerts[0] : null);
         }
-      } catch (e) {}
+      } catch {
+        // ignore transient errors
+      }
     };
-    checkSos();
-    const timer = setInterval(checkSos, 2500);
-    return () => clearInterval(timer);
+
+    fetchActiveSos();
+
+    try {
+      const token = localStorage.getItem('sahakar_token') || '';
+      const streamUrl = buildApiUrl(`/sos/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`);
+      if (typeof EventSource !== 'undefined' && token) {
+        es = new EventSource(streamUrl);
+        es.onmessage = () => fetchActiveSos();
+        es.onerror = () => {
+          if (es) es.close();
+          if (!pollTimer && active) {
+            pollTimer = setInterval(fetchActiveSos, 5000);
+          }
+        };
+      } else {
+        pollTimer = setInterval(fetchActiveSos, 5000);
+      }
+    } catch {
+      pollTimer = setInterval(fetchActiveSos, 5000);
+    }
+
+    return () => {
+      active = false;
+      if (es) es.close();
+      if (pollTimer) clearInterval(pollTimer);
+    };
   }, []);
 
   const handleResolveSos = async () => {
+    const alertId = activeSos?.alertId || activeSos?.id;
+    if (!alertId) return;
     try {
-      await fetch(buildApiUrl('/emergency/standdown'), {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ alertId: activeSos?.alertId || activeSos?.id })
-      });
-    } catch (e) {}
-    localStorage.removeItem('sahakar_active_sos');
-    setActiveSos(null);
-    addNotification('SOS Distress Alert marked as RESOLVED by Society Vigilance Officer.', 'success');
+      const res = await api.post(`/sos/${alertId}/resolve`, {});
+      if (res?.success) {
+        setActiveSos(null);
+        addNotification('SOS Distress Alert marked as RESOLVED by Society Vigilance Officer.', 'success');
+      } else {
+        addNotification(res?.error || 'Could not resolve SOS alert.', 'error');
+      }
+    } catch (err) {
+      addNotification(err?.message || 'Could not resolve SOS alert.', 'error');
+    }
   };
 
   // Find the society this admin belongs to
@@ -68,12 +100,8 @@ export const SocietyDashboard = () => {
       setLoadingPending(true);
       try {
         const societyId = user?.societyId || (mySociety ? mySociety.id : '');
-        let res = await fetch(buildApiUrl(`/society/pending-workers?societyId=${encodeURIComponent(societyId)}`), { headers: getAuthHeaders() });
-        if (!res.ok) {
-          res = await fetch(`http://localhost:5050/api/society/pending-workers?societyId=${societyId}`);
-        }
-        const data = await res.json();
-        if (data.success) {
+        const data = await api.get(`/society/pending-workers?societyId=${encodeURIComponent(societyId)}`);
+        if (data?.success) {
           setPendingWorkers(data.pendingWorkers);
         }
       } catch (err) {

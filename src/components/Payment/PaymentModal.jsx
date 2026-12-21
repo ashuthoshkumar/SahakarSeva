@@ -18,6 +18,7 @@ export const PaymentModal = () => {
 
   const [paymentMethod, setPaymentMethod] = useState('upi_qr');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [payError, setPayError] = useState('');
 
   if (!selectedBooking) return null;
 
@@ -27,17 +28,24 @@ export const PaymentModal = () => {
 
   const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=upi://pay?pa=sahakar.coop@upi%26pn=SahakarSeva+Labor+Cooperative%26am=${selectedBooking.totalAmount}%26tn=Booking_${selectedBooking.id}%26cu=INR`;
 
-  const handlePay = (e) => {
+  const handlePay = async (e) => {
     e.preventDefault();
-    if (!isWorkApproved) return;
+    if (!isWorkApproved || isProcessing) return;
 
+    setPayError('');
     setIsProcessing(true);
-    setTimeout(() => {
+    try {
+      const res = await completePayment(selectedBooking.id);
+      if (res?.success) {
+        setRatingBooking(res.booking || selectedBooking);
+      } else {
+        setPayError(res?.error || 'Payment could not be verified. Booking remains unpaid.');
+      }
+    } catch (err) {
+      setPayError(err?.message || 'Payment failed. Booking remains unpaid.');
+    } finally {
       setIsProcessing(false);
-      // completePayment opens InvoiceModal; store ratingBooking so rating can follow after invoice
-      setRatingBooking(selectedBooking);
-      completePayment(selectedBooking.id);
-    }, 1500);
+    }
   };
 
   return (
@@ -49,6 +57,12 @@ export const PaymentModal = () => {
       <div className="space-y-5 font-sans text-slate-800">
         
         {/* STEP 1: WORK COMPLETION PHOTO PROOF INSPECTION */}
+        {payError && (
+          <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-800">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{payError}</span>
+          </div>
+        )}
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-extrabold text-xs text-slate-900 uppercase tracking-wider flex items-center gap-1.5">

@@ -3,7 +3,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import { BrainCircuit, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { buildApiUrl } from '../../utils/cloudSync';
+import { api } from '../../lib/api';
 
 export const AIDemandForecaster = () => {
   const [selectedLocality, setSelectedLocality] = useState('ConnaughtPlace');
@@ -16,17 +16,13 @@ export const AIDemandForecaster = () => {
   const fetchAIForecast = async () => {
     setLoading(true);
     try {
-      let res = await fetch(buildApiUrl(`/ai/forecast?locality=${encodeURIComponent(selectedLocality)}`));
-      if (!res.ok) {
-        res = await fetch(`http://localhost:5050/api/ai/forecast?locality=${selectedLocality}`);
-      }
-      const data = await res.json();
-      if (data.success) {
+      const data = await api.get(`/ai/forecast?locality=${encodeURIComponent(selectedLocality)}`, { skipAuth: true });
+      if (data?.success) {
         setForecastData(data.forecast);
         setForecastMeta(data);
       }
     } catch (err) {
-      console.error('Failed to fetch AI forecast from API:', err);
+      console.error('Failed to fetch forecast from API:', err);
     } finally {
       setLoading(false);
     }
@@ -55,7 +51,7 @@ export const AIDemandForecaster = () => {
             </h3>
           </div>
           <p className="text-xs text-slate-500 font-medium mt-1">
-            Time-Series Predictive Microservice ({forecastMeta?.modelName || 'Prophet Engine'}) • Dynamic REST API Endpoint
+            {forecastMeta?.modelName || 'Heuristic demand estimate (demo)'} • Dynamic REST API Endpoint
           </p>
         </div>
 
@@ -102,8 +98,8 @@ export const AIDemandForecaster = () => {
         </div>
 
         <div className="text-right shrink-0">
-          <span className="text-[10px] uppercase font-bold text-slate-400">{t('forecastingPrecision')}</span>
-          <p className="text-xl font-black text-emerald-400">{forecastMeta?.accuracy || '96.4%'}</p>
+          <span className="text-[10px] uppercase font-bold text-slate-400">Model Mode</span>
+          <p className="text-sm font-black text-amber-300">Demo Heuristic</p>
         </div>
       </div>
 
