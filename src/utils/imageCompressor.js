@@ -1,7 +1,7 @@
 /**
  * Image compression utility using HTML5 Canvas
  * Resizes high-resolution phone camera photos to lightweight web-friendly images (< 150KB)
- * Prevents localStorage QuotaExceededError and Android WebView crashes.
+ * Prevents localStorage QuotaExceededError and oversized uploads.
  */
 export const compressImage = (file, maxWidth = 1024, maxHeight = 1024, quality = 0.72) => {
   return new Promise((resolve, reject) => {

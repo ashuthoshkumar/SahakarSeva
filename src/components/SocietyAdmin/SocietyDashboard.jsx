@@ -159,7 +159,7 @@ export const SocietyDashboard = () => {
         </div>
       </div>
 
-      {/* SURAKSHA BANDHU LIVE VIGILANCE DESK (SIH26089 INNOVATION) */}
+      {/* SURAKSHA BANDHU LIVE VIGILANCE DESK */}
       {activeSos ? (
         <div className="p-6 bg-gradient-to-r from-rose-50 via-red-50 to-rose-100 border-2 border-rose-500 rounded-3xl shadow-lg space-y-4 animate-fadeIn">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-rose-300 pb-3">
@@ -372,7 +372,7 @@ export const SocietyDashboard = () => {
         </div>
       </div>
 
-      {/* PACS TOOL & HEAVY EQUIPMENT DEPOT INVENTORY ASSET LEDGER (SIH26089 INNOVATION) */}
+      {/* PACS TOOL & HEAVY EQUIPMENT DEPOT INVENTORY ASSET LEDGER */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>

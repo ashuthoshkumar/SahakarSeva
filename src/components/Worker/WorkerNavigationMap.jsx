@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import { Navigation, Phone, MapPin, ExternalLink, Compass, Maximize2, Minimize2, X } from 'lucide-react';
@@ -214,10 +215,10 @@ export const WorkerNavigationMap = ({
         )}
       </div>
 
-      {/* Full-Screen Enlarged Modal */}
-      {isEnlarged && (
+      {/* Full-Screen Enlarged Modal (rendered in portal to escape stacking contexts) */}
+      {isEnlarged && typeof document !== 'undefined' && createPortal(
         <div 
-          className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fadeIn"
           onClick={() => setIsEnlarged(false)}
         >
           <div 
@@ -301,7 +302,8 @@ export const WorkerNavigationMap = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

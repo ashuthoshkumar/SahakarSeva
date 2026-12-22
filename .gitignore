@@ -29,17 +29,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Android build outputs & local config
-*.apk
-*.aab
-apk/
-android/.gradle
-android/build
-android/app/build
-android/app/src/main/assets/public
-android/capacitor-cordova-android-plugins/build
-android/local.properties
-.gradle
+# Database & scratch files
 *.db
 *.db-shm
 *.db-wal

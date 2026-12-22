@@ -269,7 +269,7 @@ export const SurakshaBandhuModal = ({ isOpen, onClose, worker, activeJob }) => {
                   {lang === 'hi' ? 'सहकार सुरक्षा बंधु' : 'Suraksha Bandhu'}
                 </h3>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/20 border border-white/30 tracking-wider">
-                  SIH26089 Peer Network
+                  Peer Network
                 </span>
               </div>
               <p className="text-xs text-rose-100 font-medium mt-0.5">

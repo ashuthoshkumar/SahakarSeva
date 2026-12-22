@@ -17,9 +17,6 @@
     "lint": "eslint src server --max-warnings=50"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.1",
-    "@capacitor/core": "^8.5.1",
-    "@capacitor/geolocation": "^8.2.2",
     "bcryptjs": "^3.0.3",
     "canvas-confetti": "^1.9.2",
     "cors": "^2.8.5",
@@ -41,7 +38,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.5.1",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "@vitejs/plugin-react": "^4.2.1",

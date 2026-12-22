@@ -24,14 +24,6 @@ export const getSavedBackendUrl = () => {
   // 3. In browser environments:
   if (typeof window !== 'undefined' && window.location) {
     const host = window.location.hostname;
-    const protocol = window.location.protocol;
-    const isCapacitorNative =
-      protocol === 'capacitor:' ||
-      protocol === 'file:' ||
-      Boolean(window.Capacitor?.isNativePlatform?.());
-    if (isCapacitorNative) {
-      return RENDER_BACKEND;
-    }
     if (host === 'localhost' || host === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
       return '/api';
     }
