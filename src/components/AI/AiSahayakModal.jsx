@@ -351,9 +351,6 @@ export const AiSahayakModal = ({ isOpen, onClose }) => {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-teal-300 bg-teal-500/20 px-2 py-0.5 rounded-full border border-teal-400/30">
-                  SIH26089 Innovation
-                </span>
                 <span className="text-[10px] text-teal-200 font-bold bg-white/10 px-2 py-0.5 rounded-full border border-white/20">
                   🇮🇳 Multilingual AI
                 </span>

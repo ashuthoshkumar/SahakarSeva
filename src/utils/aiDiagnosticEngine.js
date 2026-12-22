@@ -1,5 +1,5 @@
 // ─── Sahakar AI Sahayak: Intelligent Multilingual Diagnostic Engine ───
-// Specialized for SIH26089 (Ministry of Cooperation / NCCT)
+// Specialized for SahakarSeva (Cooperative Services Platform)
 // Analyzes household/community problems in English, Hindi (Devanagari & Hinglish), Telugu, and regional languages,
 // detects safety hazards, estimates fair repair costs vs. corporate aggregator markups,
 // and recommends the optimal NCCT-certified worker.

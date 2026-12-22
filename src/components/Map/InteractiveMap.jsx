@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { MapContainer, TileLayer, Marker, Popup, Circle, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { useApp } from '../../context/AppContext';
@@ -343,10 +344,10 @@ export const InteractiveMap = ({ height = '450px' }) => {
         </MapContainer>
       </div>
 
-      {/* 2. ENLARGED FULL-SCREEN MAP MODAL */}
-      {isEnlarged && (
+      {/* 2. ENLARGED FULL-SCREEN MAP MODAL (rendered in portal to escape sticky/transform stacking contexts) */}
+      {isEnlarged && typeof document !== 'undefined' && createPortal(
         <div 
-          className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fadeIn"
           onClick={() => setIsEnlarged(false)}
         >
           <div 
@@ -442,7 +443,8 @@ export const InteractiveMap = ({ height = '450px' }) => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

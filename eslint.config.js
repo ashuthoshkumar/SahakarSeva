@@ -1,6 +1,6 @@
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'android/**', 'apk/**', 'server/data/**']
+    ignores: ['dist/**', 'node_modules/**', 'server/data/**']
   },
   {
     files: ['server/**/*.js', 'tests/**/*.js'],

@@ -192,7 +192,7 @@ export const AccountPage = () => {
             </div>
             <div>
               <h4 className="font-extrabold text-xs text-slate-900 leading-tight">Multi-Device Sync Hub</h4>
-              <p className="text-[10px] text-slate-500">Live sync across all phones & APKs</p>
+              <p className="text-[10px] text-slate-500">Live sync across all devices</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold">
